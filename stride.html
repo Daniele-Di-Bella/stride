@@ -1,0 +1,2860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="dark" />
+  <title>Stride &amp; Rebuild — Dev Terminal</title>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --elevated: #21262d;
+      --border: #30363d;
+      --border-strong: #484f58;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --text-soft: #6e7681;
+      --green: #3fb950;
+      --green-bg: rgba(63, 185, 80, 0.12);
+      --green-border: rgba(63, 185, 80, 0.4);
+      --blue: #58a6ff;
+      --blue-bg: rgba(88, 166, 255, 0.12);
+      --blue-border: rgba(88, 166, 255, 0.4);
+      --amber: #d29922;
+      --amber-bg: rgba(210, 153, 34, 0.12);
+      --amber-border: rgba(210, 153, 34, 0.45);
+      --red: #f85149;
+      --red-bg: rgba(248, 81, 73, 0.12);
+      --red-border: rgba(248, 81, 73, 0.45);
+      --purple: #bc8cff;
+      --purple-bg: rgba(188, 140, 255, 0.12);
+      --purple-border: rgba(188, 140, 255, 0.4);
+      --mono: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --nav-h: 68px;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      overflow-x: hidden;
+      min-height: 100vh;
+      color-scheme: dark;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+    }
+
+    .em {
+      font-family: var(--emoji);
+      font-style: normal;
+      line-height: 1;
+    }
+
+    .mono {
+      font-family: var(--mono);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* =========================================================================
+       AUTH LOCK SCREEN
+       ========================================================================= */
+    .auth-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top, #161b22 0%, #0d1117 65%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .auth-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+    }
+    .dot-r { background: var(--red); }
+    .dot-y { background: var(--amber); }
+    .dot-g { background: var(--green); }
+
+    .auth-terminal-line {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--green);
+      margin-bottom: 8px;
+      word-break: break-all;
+    }
+
+    .auth-title {
+      font-family: var(--mono);
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0 0 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .auth-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin: 0 0 18px;
+    }
+
+    .pwd-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .pwd-wrap .input {
+      padding-right: 48px;
+      font-family: var(--mono);
+      letter-spacing: 0.06em;
+    }
+
+    .pwd-toggle {
+      position: absolute;
+      right: 4px;
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 8px;
+    }
+
+    .auth-error {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--red-bg);
+      border: 1px solid var(--red-border);
+      color: var(--red);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .shake {
+      animation: shake 0.35s ease-in-out;
+    }
+
+    /* =========================================================================
+       APP SHELL & HEADER
+       ========================================================================= */
+    .app-shell {
+      max-width: 520px;
+      margin: 0 auto;
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+    }
+
+    @media (max-width: 520px) {
+      .app-shell {
+        border-left: none;
+        border-right: none;
+      }
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 25;
+      background: rgba(13, 17, 23, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .terminal-prompt {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--green);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+
+    .terminal-prompt .path {
+      color: var(--blue);
+    }
+
+    .terminal-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .week-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: var(--purple-bg);
+      border: 1px solid var(--purple-border);
+      color: var(--purple);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .app-main {
+      flex: 1;
+      padding: 14px 14px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));
+    }
+
+    /* =========================================================================
+       BOTTOM NAVIGATION
+       ========================================================================= */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 520px;
+      z-index: 30;
+      background: rgba(22, 27, 34, 0.96);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
+    }
+
+    .nav-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      min-height: 52px;
+      border-radius: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 2px;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+
+    .nav-btn .em {
+      font-size: 19px;
+    }
+
+    .nav-btn.active {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue);
+    }
+
+    /* =========================================================================
+       LAYOUT, CARDS & TYPOGRAPHY
+       ========================================================================= */
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; }
+    .row { display: flex; align-items: center; gap: 8px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .row-wrap { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+    }
+
+    .card-tight {
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--elevated);
+      border: 1px solid var(--border);
+    }
+
+    .code-comment {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-soft);
+      margin: 0 0 2px;
+    }
+
+    .section-title {
+      font-family: var(--mono);
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+
+    .card-title {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .muted {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+
+    /* =========================================================================
+       BUTTONS
+       ========================================================================= */
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      border-radius: var(--radius-md);
+      min-height: 44px;
+      padding: 9px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s, background 0.15s, border-color 0.15s;
+      text-decoration: none;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue);
+    }
+
+    .btn-green {
+      background: var(--green-bg);
+      border-color: var(--green-border);
+      color: var(--green);
+    }
+
+    .btn-purple {
+      background: var(--purple-bg);
+      border-color: var(--purple-border);
+      color: var(--purple);
+    }
+
+    .btn-danger {
+      background: var(--red-bg);
+      border-color: var(--red-border);
+      color: var(--red);
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 10px;
+      font-size: 11px;
+      border-radius: var(--radius-sm);
+    }
+
+    .btn-icon {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+    }
+
+    .btn-block { width: 100%; }
+
+    /* =========================================================================
+       DAY STRIP & BADGES
+       ========================================================================= */
+    .day-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+    }
+    .day-scroll::-webkit-scrollbar { display: none; }
+
+    .day-pill {
+      flex: 1 0 46px;
+      min-height: 44px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .day-pill.active {
+      background: var(--blue-bg);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .badge-bw { background: var(--elevated); color: var(--text); border-color: var(--border-strong); }
+    .badge-5kg { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .badge-10kg { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-border); }
+    .badge-green { background: var(--green-bg); color: var(--green); border-color: var(--green-border); }
+    .badge-blue { background: var(--blue-bg); color: var(--blue); border-color: var(--blue-border); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); border-color: var(--amber-border); }
+    .badge-red { background: var(--red-bg); color: var(--red); border-color: var(--red-border); }
+
+    /* =========================================================================
+       TRAFFIC LIGHT BANNER
+       ========================================================================= */
+    .status-banner {
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      border: 1px solid;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .status-green { background: var(--green-bg); border-color: var(--green-border); }
+    .status-amber { background: var(--amber-bg); border-color: var(--amber-border); }
+    .status-red { background: var(--red-bg); border-color: var(--red-border); }
+
+    .status-title {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .status-green .status-title { color: var(--green); }
+    .status-amber .status-title { color: var(--amber); }
+    .status-red .status-title { color: var(--red); }
+
+    /* =========================================================================
+       EXERCISE & MEAL ITEMS
+       ========================================================================= */
+    .item-card {
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .item-card.done {
+      opacity: 0.72;
+      border-color: var(--green-border);
+    }
+
+    .item-card.done .item-name {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    .item-card.adapted {
+      border-color: var(--red-border);
+      background: rgba(248, 81, 73, 0.06);
+    }
+
+    .check-btn {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      min-width: 34px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--green);
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
+    .check-btn.checked {
+      background: var(--green-bg);
+      border-color: var(--green);
+    }
+
+    .item-name {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 0;
+      line-height: 1.3;
+    }
+
+    details.cues summary {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--blue);
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+    details.cues summary::-webkit-details-marker { display: none; }
+    details.cues p {
+      margin: 6px 0 0;
+      padding: 8px 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* =========================================================================
+       PROGRESS BARS, INPUTS, SLIDERS, SWITCHES
+       ========================================================================= */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--blue);
+      transition: width 0.25s ease;
+    }
+    .progress-fill.green { background: var(--green); }
+    .progress-fill.amber { background: var(--amber); }
+    .progress-fill.purple { background: var(--purple); }
+    .progress-fill.red { background: var(--red); }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 16px; /* Prevents iOS auto-zoom */
+      outline: none;
+    }
+
+    .textarea {
+      min-height: 78px;
+      resize: vertical;
+      font-size: 15px;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(88, 166, 255, 0.25);
+    }
+
+    input[type="range"].dev-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--green) 0%, var(--green) 30%, var(--amber) 50%, var(--red) 75%, var(--red) 100%);
+      outline: none;
+      margin: 8px 0;
+    }
+
+    input[type="range"].dev-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 3px solid var(--bg);
+      box-shadow: 0 0 0 2px var(--blue);
+      cursor: pointer;
+    }
+
+    input[type="range"].dev-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--text);
+      border: 3px solid var(--bg);
+      box-shadow: 0 0 0 2px var(--blue);
+      cursor: pointer;
+    }
+
+    .switch {
+      width: 52px;
+      height: 30px;
+      border-radius: 999px;
+      background: var(--elevated);
+      border: 1px solid var(--border-strong);
+      padding: 3px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .switch.on {
+      background: var(--red-bg);
+      border-color: var(--red);
+    }
+    .switch-knob {
+      display: block;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: transform 0.2s, background 0.2s;
+    }
+    .switch.on .switch-knob {
+      transform: translateX(22px);
+      background: var(--red);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      gap: 4px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      min-height: 40px;
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--blue-bg);
+      border-color: var(--blue-border);
+      color: var(--blue);
+    }
+
+    /* =========================================================================
+       ACCORDION, TIMER RING, SUMMARY BOX, MODALS, TOAST
+       ========================================================================= */
+    details.day-accordion {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+
+    details.day-accordion.is-today {
+      border-color: var(--blue-border);
+    }
+
+    details.day-accordion > summary {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+    }
+    details.day-accordion > summary::-webkit-details-marker { display: none; }
+
+    .accordion-body {
+      border-top: 1px solid var(--border);
+      padding: 10px 12px 12px;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .timer-ring-wrap {
+      position: relative;
+      width: 184px;
+      height: 184px;
+      margin: 8px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .timer-ring-wrap svg {
+      width: 100%;
+      height: 100%;
+      transform: rotate(-90deg);
+    }
+
+    .timer-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .timer-digits {
+      font-family: var(--mono);
+      font-size: 36px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    .timer-phase {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 6px;
+    }
+
+    .summary-preview {
+      width: 100%;
+      min-height: 130px;
+      margin-top: 8px;
+      padding: 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--green);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.45;
+      resize: vertical;
+    }
+
+    .mood-btn {
+      min-height: 44px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      font-size: 20px;
+      cursor: pointer;
+    }
+
+    .mood-btn.active {
+      background: var(--blue-bg);
+      border-color: var(--blue);
+    }
+
+    .day-check-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .day-check-label { display: block; cursor: pointer; }
+    .day-check-label input { display: none; }
+    .day-check-label span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 38px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+    .day-check-label input:checked + span {
+      background: var(--blue-bg);
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(1, 4, 9, 0.78);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    @media (min-width: 520px) {
+      .modal-backdrop { align-items: center; padding: 16px; }
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      padding: 18px 16px calc(20px + env(safe-area-inset-bottom));
+    }
+
+    @media (min-width: 520px) {
+      .modal-sheet { border-radius: 18px; padding: 20px; }
+    }
+
+    .toast {
+      position: fixed;
+      top: calc(14px + env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-20px);
+      z-index: 120;
+      background: var(--elevated);
+      border: 1px solid var(--green-border);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: var(--radius-md);
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      max-width: calc(100vw - 28px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- =========================================================================
+       1. PASSWORD ACCESS GATE (BLOCKS APP UNTIL AUTHENTICATED)
+       ========================================================================= -->
+  <section id="auth-gate" class="auth-gate" aria-label="Authentication Required">
+    <div id="auth-card" class="auth-card">
+      <h1 class="auth-title"><span class="em">🔐</span> Log In </h1>
+
+      <form id="auth-form" class="stack-sm" autocomplete="off">
+        <div class="field">
+          <label for="auth-password">ACCESS_PASSWORD</label>
+          <div class="pwd-wrap">
+            <input id="auth-password" type="password" class="input" placeholder="••••••••••••" required autocomplete="current-password" />
+            <button type="button" id="auth-pwd-toggle" class="pwd-toggle em" aria-label="Show or hide password">👁️</button>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-block"><span class="em">🔑</span> Unlock Terminal</button>
+        <div id="auth-error" class="auth-error hidden" role="alert"><span class="em">❌</span> [AUTH_ERR] Access denied: invalid password</div>
+      </form>
+    </div>
+  </section>
+
+  <!-- =========================================================================
+       2. MAIN APP SHELL (HIDDEN UNTIL AUTHENTICATED)
+       ========================================================================= -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="app-header">
+      <div style="min-width:0">
+        <div id="header-prompt" class="terminal-prompt">week</div>
+      </div>
+      <div class="header-actions">
+        <span id="header-week-badge" class="week-pill">W1</span>
+        <button type="button" class="btn btn-primary btn-sm" data-action="open-quick-timer" data-seconds="45" data-title="Quick Timer">
+          <span class="em">⏱️</span> Timer
+        </button>
+      </div>
+    </header>
+
+    <main id="app-main" class="app-main"></main>
+
+    <nav id="bottom-nav" class="bottom-nav" aria-label="Primary Navigation">
+      <button type="button" class="nav-btn" data-action="nav" data-tab="today">
+        <span class="em">📅</span><span>Today</span>
+      </button>
+      <button type="button" class="nav-btn" data-action="nav" data-tab="plan">
+        <span class="em">🗓️</span><span>Plan</span>
+      </button>
+      <button type="button" class="nav-btn" data-action="nav" data-tab="knee">
+        <span class="em">🦵</span><span>Knee</span>
+      </button>
+      <button type="button" class="nav-btn" data-action="nav" data-tab="diet">
+        <span class="em">🥗</span><span>Diet</span>
+      </button>
+      <button type="button" class="nav-btn" data-action="nav" data-tab="checkin">
+        <span class="em">📊</span><span>Check-In</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- =========================================================================
+       3. MODALS (TIMER, EXERCISE, MEAL, EXTRA FOOD, CONFIRM)
+       ========================================================================= -->
+  <div id="modal-timer" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="mt-title">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:10px">
+        <h3 id="mt-title" class="card-title"><span class="em">⏱️</span> Exercise Timer</h3>
+        <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close"><span class="em">❌</span></button>
+      </div>
+      <div class="timer-ring-wrap">
+        <svg viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" fill="none" stroke="#21262d" stroke-width="8" />
+          <circle id="mt-ring" cx="60" cy="60" r="52" fill="none" stroke="#58a6ff" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0" />
+        </svg>
+        <div class="timer-center">
+          <span id="mt-display" class="timer-digits">00:45</span>
+          <span id="mt-status" class="timer-phase" style="color:var(--blue)">READY</span>
+        </div>
+      </div>
+      <div class="grid-4" style="margin:12px 0">
+        <button type="button" class="btn btn-sm" data-action="mt-preset" data-seconds="30">30s</button>
+        <button type="button" class="btn btn-primary btn-sm" data-action="mt-preset" data-seconds="45">45s</button>
+        <button type="button" class="btn btn-sm" data-action="mt-preset" data-seconds="60">60s</button>
+        <button type="button" class="btn btn-sm" data-action="mt-preset" data-seconds="120">120s</button>
+      </div>
+      <div class="grid-2">
+        <button type="button" id="mt-toggle" class="btn btn-green" data-action="mt-toggle"><span class="em">▶️</span> Start</button>
+        <button type="button" class="btn" data-action="mt-reset"><span class="em">🔁</span> Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-exercise" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ex-modal-title">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:12px">
+        <h3 id="ex-modal-title" class="card-title"><span class="em">➕</span> Add Exercise</h3>
+        <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close"><span class="em">❌</span></button>
+      </div>
+      <form id="form-exercise" class="stack-sm">
+        <input type="hidden" id="ex-id" />
+        <input type="hidden" id="ex-origin-day" />
+        <div class="field">
+          <label for="ex-name">EXERCISE_NAME</label>
+          <input id="ex-name" class="input" required placeholder="e.g., Single-Arm Floor Press" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ex-category">CATEGORY</label>
+            <select id="ex-category" class="select">
+              <option value="Chest">💪 Chest</option>
+              <option value="Core">🔥 Core</option>
+              <option value="Run">🏃‍♂️ Run</option>
+              <option value="Knee Rehab">🦵 Knee Rehab</option>
+              <option value="Mobility">🧘‍♂️ Mobility</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ex-equipment">EQUIPMENT</label>
+            <select id="ex-equipment" class="select">
+              <option value="Bodyweight">🤸 Bodyweight</option>
+              <option value="5 kg DB">🏋️ 5 kg DB</option>
+              <option value="10 kg DB">🏋️‍♂️ 10 kg DB</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="ex-sets">SETS_REPS_TEMPO</label>
+            <input id="ex-sets" class="input" required placeholder="4x10/side (3s down)" />
+          </div>
+          <div class="field">
+            <label for="ex-timer">TIMER_SEC (OPT)</label>
+            <input id="ex-timer" type="number" min="0" max="3600" class="input" placeholder="45" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="ex-cues">FORM_CUES</label>
+          <textarea id="ex-cues" class="textarea" placeholder="Key technique cues..."></textarea>
+        </div>
+        <div class="field">
+          <label>SCHEDULED_DAYS</label>
+          <div id="ex-days-grid" class="day-check-grid"></div>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button type="button" class="btn" data-action="close-modal">Cancel</button>
+          <button type="submit" class="btn btn-green"><span class="em">✅</span> Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-meal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="meal-modal-title">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:12px">
+        <h3 id="meal-modal-title" class="card-title"><span class="em">➕</span> Add Meal to Library</h3>
+        <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close"><span class="em">❌</span></button>
+      </div>
+      <form id="form-meal" class="stack-sm">
+        <input type="hidden" id="meal-id" />
+        <div class="field">
+          <label for="meal-name">MEAL_NAME</label>
+          <input id="meal-name" class="input" required placeholder="e.g., Red Lentil & Spinach Soup" />
+        </div>
+        <div class="grid-2">
+          <div class="field">
+            <label for="meal-slot">SLOT</label>
+            <select id="meal-slot" class="select">
+              <option value="breakfast">🥣 Breakfast</option>
+              <option value="lunch">🥗 Lunch</option>
+              <option value="snack">🍎 Snack</option>
+              <option value="dinner">🍛 Dinner</option>
+              <option value="evening">🥛 Evening</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="meal-diet">DIET_MODE</label>
+            <select id="meal-diet" class="select">
+              <option value="both">Both (Veg &amp; Vegan)</option>
+              <option value="vegetarian">🥚 Lacto-Ovo</option>
+              <option value="vegan">🌱 Vegan</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-3">
+          <div class="field"><label for="meal-kcal">KCAL</label><input id="meal-kcal" type="number" min="0" required class="input" placeholder="420" /></div>
+          <div class="field"><label for="meal-prot">PROT(g)</label><input id="meal-prot" type="number" min="0" required class="input" placeholder="28" /></div>
+          <div class="field"><label for="meal-fiber">FIBER(g)</label><input id="meal-fiber" type="number" min="0" required class="input" placeholder="12" /></div>
+        </div>
+        <div class="field">
+          <label for="meal-notes">INGREDIENTS_NOTES</label>
+          <textarea id="meal-notes" class="textarea" placeholder="Ingredients & prep notes..."></textarea>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button type="button" class="btn" data-action="close-modal">Cancel</button>
+          <button type="submit" class="btn btn-green"><span class="em">✅</span> Save Meal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-extra-food" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="ef-modal-title">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:12px">
+        <h3 id="ef-modal-title" class="card-title"><span class="em">➕</span> Log Extra Food Today</h3>
+        <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close"><span class="em">❌</span></button>
+      </div>
+      <form id="form-extra-food" class="stack-sm">
+        <div class="field">
+          <label for="ef-name">FOOD_NAME</label>
+          <input id="ef-name" class="input" required placeholder="e.g., Apple & 20g Almonds" />
+        </div>
+        <div class="grid-3">
+          <div class="field"><label for="ef-kcal">KCAL</label><input id="ef-kcal" type="number" min="0" required class="input" placeholder="180" /></div>
+          <div class="field"><label for="ef-prot">PROT(g)</label><input id="ef-prot" type="number" min="0" value="0" class="input" /></div>
+          <div class="field"><label for="ef-fiber">FIBER(g)</label><input id="ef-fiber" type="number" min="0" value="0" class="input" /></div>
+        </div>
+        <label class="row" style="padding:6px 0;cursor:pointer;font-family:var(--mono);font-size:12px">
+          <input type="checkbox" id="ef-save-lib" style="width:18px;height:18px;accent-color:var(--blue)" />
+          <span>Also save to Meal Library</span>
+        </label>
+        <div id="ef-lib-options" class="grid-2 hidden">
+          <div class="field">
+            <label for="ef-slot">SLOT</label>
+            <select id="ef-slot" class="select">
+              <option value="snack">🍎 Snack</option>
+              <option value="evening">🥛 Evening</option>
+              <option value="breakfast">🥣 Breakfast</option>
+              <option value="lunch">🥗 Lunch</option>
+              <option value="dinner">🍛 Dinner</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="ef-diet">DIET_MODE</label>
+            <select id="ef-diet" class="select">
+              <option value="both">Both</option>
+              <option value="vegetarian">🥚 Lacto-Ovo</option>
+              <option value="vegan">🌱 Vegan</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid-2" style="margin-top:6px">
+          <button type="button" class="btn" data-action="close-modal">Cancel</button>
+          <button type="submit" class="btn btn-green"><span class="em">✅</span> Log Food</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:10px">
+        <h3 id="confirm-title" class="card-title">Confirm Action</h3>
+        <button type="button" class="btn btn-sm" data-action="close-modal" aria-label="Close"><span class="em">❌</span></button>
+      </div>
+      <p id="confirm-message" class="muted" style="font-size:13px;margin:0 0 16px"></p>
+      <div class="grid-2">
+        <button type="button" class="btn" data-action="close-modal">Cancel</button>
+        <button type="button" id="confirm-ok-btn" class="btn btn-danger" data-action="confirm-ok">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =======================================================================
+         ACCESS PASSWORD CONFIGURATION
+         Change this constant to customize your device unlock password.
+         ======================================================================= */
+      const APP_PASSWORD = "dago2026";
+      const AUTH_STORAGE_KEY = "strideRebuild_v3_auth";
+      const STORAGE_KEY = "strideRebuild_v3";
+
+      const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const DAY_FULL = {
+        Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday',
+        Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday'
+      };
+      const CAT_EMOJI = {
+        'Chest': '💪',
+        'Core': '🔥',
+        'Run': '🏃‍♂️',
+        'Knee Rehab': '🦵',
+        'Mobility': '🧘‍♂️'
+      };
+      const EQ_EMOJI = {
+        'Bodyweight': '🤸',
+        '5 kg DB': '🏋️',
+        '10 kg DB': '🏋️‍♂️'
+      };
+      const MEAL_SLOTS = [
+        { key: 'breakfast', label: 'Breakfast', emoji: '🥣' },
+        { key: 'lunch', label: 'Lunch', emoji: '🥗' },
+        { key: 'snack', label: 'Snack', emoji: '🍎' },
+        { key: 'dinner', label: 'Dinner', emoji: '🍛' },
+        { key: 'evening', label: 'Evening', emoji: '🥛' }
+      ];
+      const MOODS = ['😫', '😕', '😐', '🙂', '🔥'];
+      const PHASE_INFO = {
+        1: { name: 'Phase 1: Isometrics & Pain Control', desc: '5x45s Wall-Sit holds (45-60 deg) to calm tendon pain. Keep runs flat/short and pain <= 3/10.' },
+        2: { name: 'Phase 2: Slow Heavy Strength (5/10 kg DB)', desc: '3s down / 3s up tempo squats & split squats with Bodyweight -> 5/10 kg DB. Monitor 24h stiffness.' },
+        3: { name: 'Phase 3: Energy Storage & Run Progression', desc: 'Maintain 2x/wk slow strength + 2-3x/wk steady flat runs. Progress volume <= 10%/wk if knee <= 3/10.' }
+      };
+
+      /* =======================================================================
+         UTILITIES
+         ======================================================================= */
+      function getTodayISO() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      }
+
+      function getCurrentDayKey() {
+        return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
+      }
+
+      function uid(prefix) {
+        return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      }
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+      }
+
+      function playBeep() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.14, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.36);
+        } catch (e) { /* ignore */ }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+      }
+
+      /* =======================================================================
+         DEFAULT DATA
+         ======================================================================= */
+      function createDefaultPlan() {
+        return {
+          Mon: [
+            { id: 'def_mon_1', name: 'Wall-Sit Isometric Hold', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '5x45s (120s rest)', timer: 45, cues: 'Back flat on wall, knees 45-60 deg. Steady mid-foot pressure for tendon analgesia.' },
+            { id: 'def_mon_2', name: 'Single-Arm DB Floor Press', category: 'Chest', equipment: '10 kg DB', sets: '4x10/side (3s down)', timer: 0, cues: 'Knees bent, brace core against rotation, tap elbow softly to floor and press.' },
+            { id: 'def_mon_3', name: 'Tempo Push-Ups', category: 'Chest', equipment: 'Bodyweight', sets: '3x10-12 (3s down)', timer: 0, cues: 'Elbows ~45 deg from torso, full controlled descent and lockout.' },
+            { id: 'def_mon_4', name: 'Squeeze Floor Press', category: 'Chest', equipment: '10 kg DB', sets: '3x12', timer: 0, cues: 'Hold 10 kg DB by the ends, crush inward throughout every rep.' },
+            { id: 'def_mon_5', name: 'Dead Bug', category: 'Core', equipment: 'Bodyweight', sets: '3x10/side', timer: 0, cues: 'Glue lower back to floor while extending opposite arm and leg slowly.' },
+            { id: 'def_mon_6', name: 'Hollow Body Hold', category: 'Core', equipment: 'Bodyweight', sets: '3x35s', timer: 35, cues: 'Press lower back flat into floor; bend knees slightly if back lifts.' }
+          ],
+          Tue: [
+            { id: 'def_tue_1', name: 'Wall-Sit Analgesic Prep', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '2x45s', timer: 45, cues: 'Prime left patellar tendon 5-10 min before running.' },
+            { id: 'def_tue_2', name: 'Easy Zone-2 Run (Run #1)', category: 'Run', equipment: 'Bodyweight', sets: '25-30 min flat', timer: 0, cues: 'Conversational pace, quick cadence (~175 spm), avoid steep downhills.' },
+            { id: 'def_tue_3', name: 'Heel-Elevated Slow Squat', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '3x10 (3s down / 3s up)', timer: 0, cues: 'Smooth tempo, knee tracks over 2nd toe. Keep pain <= 3/10.' },
+            { id: 'def_tue_4', name: 'Side Plank', category: 'Core', equipment: 'Bodyweight', sets: '3x30s/side', timer: 30, cues: 'Straight line from ankles to shoulders, hips high.' }
+          ],
+          Wed: [
+            { id: 'def_wed_1', name: 'Brisk Recovery Walk', category: 'Mobility', equipment: 'Bodyweight', sets: '30-40 min flat', timer: 0, cues: 'Low-impact calorie burn on flat terrain.' },
+            { id: 'def_wed_2', name: 'Wall-Sit Isometric Hold', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '4x45s', timer: 45, cues: 'Steady analgesic tendon loading.' },
+            { id: 'def_wed_3', name: 'Bird-Dog', category: 'Core', equipment: 'Bodyweight', sets: '3x10/side', timer: 0, cues: 'Keep hips level; pause 2s at full extension.' },
+            { id: 'def_wed_4', name: 'Standing Calf Raises', category: 'Knee Rehab', equipment: '5 kg DB', sets: '3x15', timer: 0, cues: 'Hold 5 kg DB, full controlled range to absorb running impact.' }
+          ],
+          Thu: [
+            { id: 'def_thu_1', name: 'Single-Arm DB Floor Press', category: 'Chest', equipment: '10 kg DB', sets: '4x10/side', timer: 0, cues: 'Pin shoulder blades, control the 3s descent.' },
+            { id: 'def_thu_2', name: 'Incline / Decline Push-Ups', category: 'Chest', equipment: 'Bodyweight', sets: '3x12', timer: 0, cues: 'Use sturdy elevated surface for hands (easier) or feet (harder).' },
+            { id: 'def_thu_3', name: 'Single-Arm DB Floor Fly', category: 'Chest', equipment: '5 kg DB', sets: '3x12/side', timer: 0, cues: 'Slight elbow bend, tap upper arm to floor, squeeze chest to close.' },
+            { id: 'def_thu_4', name: 'Slow Split Squat', category: 'Knee Rehab', equipment: '5 kg DB', sets: '3x8/side (3s down)', timer: 0, cues: 'Hold 5 kg DB at chest, 3s eccentric, drive up smoothly.' },
+            { id: 'def_thu_5', name: 'Weighted Dead Bug', category: 'Core', equipment: '5 kg DB', sets: '3x8/side', timer: 0, cues: 'Hold 5 kg DB straight above chest while alternating legs.' }
+          ],
+          Fri: [
+            { id: 'def_fri_1', name: 'Wall-Sit Prep', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '2x45s', timer: 45, cues: 'Pre-run patellar tendon warm-up.' },
+            { id: 'def_fri_2', name: 'Steady Zone-2 Run (Run #2)', category: 'Run', equipment: 'Bodyweight', sets: '25-35 min flat', timer: 0, cues: 'Soft footsteps under hips. Walk if knee pain > 3/10.' },
+            { id: 'def_fri_3', name: 'DB Hip Thrust / Glute Bridge', category: 'Knee Rehab', equipment: '10 kg DB', sets: '3x12', timer: 0, cues: 'Rest 10 kg DB on hips, squeeze glutes hard at top.' },
+            { id: 'def_fri_4', name: 'Side Plank', category: 'Core', equipment: 'Bodyweight', sets: '3x35s/side', timer: 35, cues: 'Brace core and keep neck neutral.' }
+          ],
+          Sat: [
+            { id: 'def_sat_1', name: 'Tempo Push-Ups', category: 'Chest', equipment: 'Bodyweight', sets: '4x10 (3s down)', timer: 0, cues: 'Crisp chest tension on every rep.' },
+            { id: 'def_sat_2', name: 'Single-DB Floor Pullover', category: 'Chest', equipment: '10 kg DB', sets: '3x12', timer: 0, cues: 'Hold 10 kg DB with both hands, arc overhead, pull over chest.' },
+            { id: 'def_sat_3', name: 'DB Overhead March', category: 'Core', equipment: '5 kg DB', sets: '3x12/side', timer: 0, cues: 'Hold 5 kg DB overhead, march tall without leaning.' },
+            { id: 'def_sat_4', name: 'Slow Tempo Squat', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '3x10 (3s down)', timer: 0, cues: 'Zero inward knee collapse.' },
+            { id: 'def_sat_5', name: 'Optional Run #3 or Brisk Walk', category: 'Run', equipment: 'Bodyweight', sets: '30 min (Run if knee <= 3/10)', timer: 0, cues: 'Choose flat walk if knee feels stiff.' }
+          ],
+          Sun: [
+            { id: 'def_sun_1', name: 'Easy Recovery Walk', category: 'Mobility', equipment: 'Bodyweight', sets: '20-30 min', timer: 0, cues: 'Relaxed low-impact movement.' },
+            { id: 'def_sun_2', name: 'Wall-Sit Relief Hold', category: 'Knee Rehab', equipment: 'Bodyweight', sets: '3x45s', timer: 45, cues: 'Optional isometric relief if left knee feels tight.' },
+            { id: 'def_sun_3', name: 'Hip & Calf Mobility Flow', category: 'Mobility', equipment: 'Bodyweight', sets: '10 min', timer: 0, cues: 'Gentle hip flexor, hamstring, and calf stretches.' }
+          ]
+        };
+      }
+
+      function createDefaultMeals() {
+        return [
+          { id: 'm_b1', slot: 'breakfast', diet: 'vegetarian', name: 'Skyr, Chia & Berry Protein Bowl', kcal: 360, protein: 32, fiber: 10, notes: '250g 0% Skyr, 15g chia seeds, 100g berries, cinnamon.', isCustom: false },
+          { id: 'm_b2', slot: 'breakfast', diet: 'vegetarian', name: 'Egg-White, Cottage Cheese & Spinach Scramble', kcal: 355, protein: 34, fiber: 6, notes: '200ml egg whites + 1 egg, 100g cottage cheese, spinach, 1 whole-grain toast.', isCustom: false },
+          { id: 'm_b3', slot: 'breakfast', diet: 'vegan', name: 'Soy Yogurt, Pea Protein & Chia Bowl', kcal: 365, protein: 28, fiber: 11, notes: '250g unsweetened soy yogurt, 15g pea protein, 15g chia, berries.', isCustom: false },
+          { id: 'm_b4', slot: 'breakfast', diet: 'vegan', name: 'Turmeric Tofu & Spinach Scramble', kcal: 375, protein: 28, fiber: 8, notes: '200g firm tofu, spinach, 2 tbsp nutritional yeast, whole-grain toast.', isCustom: false },
+          { id: 'm_l1', slot: 'lunch', diet: 'both', name: 'Red Lentil & Spinach Power Soup', kcal: 440, protein: 28, fiber: 15, notes: '220g cooked red lentils, spinach, carrots, garlic, cumin, lemon.', isCustom: false },
+          { id: 'm_l2', slot: 'lunch', diet: 'both', name: 'Chickpea & Roasted Veggie Bowl', kcal: 470, protein: 22, fiber: 14, notes: '180g chickpeas, roasted zucchini & peppers, greens, lemon-herb dressing.', isCustom: false },
+          { id: 'm_l3', slot: 'lunch', diet: 'vegetarian', name: 'Light Paneer & Broccoli Cauli-Rice', kcal: 490, protein: 30, fiber: 9, notes: '120g light paneer, 250g broccoli, ginger-soy glaze, cauliflower rice.', isCustom: false },
+          { id: 'm_l4', slot: 'lunch', diet: 'vegan', name: 'Crispy Tofu & Edamame Stir-Fry', kcal: 475, protein: 34, fiber: 11, notes: '180g extra-firm tofu, 100g edamame, broccoli, garlic-tamari.', isCustom: false },
+          { id: 'm_s1', slot: 'snack', diet: 'both', name: 'Steamed Edamame & Crisp Apple', kcal: 230, protein: 16, fiber: 10, notes: '130g shelled edamame with sea salt + 1 medium apple.', isCustom: false },
+          { id: 'm_s2', slot: 'snack', diet: 'vegetarian', name: 'Cottage Cheese & Cherry Tomatoes', kcal: 190, protein: 21, fiber: 3, notes: '170g low-fat cottage cheese, black pepper, cherry tomatoes.', isCustom: false },
+          { id: 'm_s3', slot: 'snack', diet: 'both', name: 'Spiced Roasted Chickpeas & Cucumber', kcal: 205, protein: 10, fiber: 8, notes: '50g crunchy roasted chickpeas + cucumber slices.', isCustom: false },
+          { id: 'm_d1', slot: 'dinner', diet: 'both', name: 'Red Lentil Pasta Primavera', kcal: 490, protein: 32, fiber: 13, notes: '85g red lentil pasta, courgette, cherry tomatoes, garlic, basil.', isCustom: false },
+          { id: 'm_d2', slot: 'dinner', diet: 'both', name: 'Smoky Tempeh & White Bean Stew', kcal: 485, protein: 33, fiber: 13, notes: '120g tempeh, 150g cannellini beans, kale, smoked paprika broth.', isCustom: false },
+          { id: 'm_d3', slot: 'dinner', diet: 'vegetarian', name: 'Quinoa & Ricotta Stuffed Peppers', kcal: 475, protein: 28, fiber: 11, notes: '2 bell peppers baked with quinoa, black beans, spinach, light ricotta.', isCustom: false },
+          { id: 'm_e1', slot: 'evening', diet: 'vegetarian', name: 'Skyr Cocoa Protein Pudding', kcal: 165, protein: 19, fiber: 3, notes: '170g plain Skyr, 1 tbsp unsweetened cocoa, berries.', isCustom: false },
+          { id: 'm_e2', slot: 'evening', diet: 'both', name: 'Air-Popped Popcorn & Nooch', kcal: 150, protein: 7, fiber: 6, notes: '35g air-popped popcorn + 1.5 tbsp nutritional yeast.', isCustom: false },
+          { id: 'm_e3', slot: 'evening', diet: 'vegan', name: 'Soy Yogurt & Raspberries', kcal: 160, protein: 12, fiber: 6, notes: '180g unsweetened soy yogurt + 80g raspberries.', isCustom: false }
+        ];
+      }
+
+      function createDefaultState() {
+        return {
+          activeTab: 'today',
+          selectedDay: getCurrentDayKey(),
+          weekNumber: 1,
+          weekNotes: '',
+          flareUpMode: false,
+          rehabPhase: 2,
+          dietType: 'vegetarian',
+          targets: { kcal: 1800, protein: 110, fiber: 35, water: 12 },
+          goal: { startWeight: 85.0, targetLoss: 8.0 },
+          plan: createDefaultPlan(),
+          meals: createDefaultMeals(),
+          completedByWeekDay: {},
+          dailyDiet: {},
+          kneeToday: { date: getTodayISO(), pain: 2, stiffness: 2 },
+          checkIns: [],
+          draftMood: '🙂'
+        };
+      }
+
+      /* =======================================================================
+         STATE & PERSISTENCE
+         ======================================================================= */
+      let memoryFallback = false;
+      let state = loadState();
+
+      function loadState() {
+        try {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const def = createDefaultState();
+          // Normalize stiffness if migrating from string to number
+          const kToday = parsed.kneeToday || def.kneeToday;
+          if (typeof kToday.stiffness !== 'number') kToday.stiffness = 2;
+          return {
+            ...def,
+            ...parsed,
+            targets: { ...def.targets, ...(parsed.targets || {}) },
+            goal: { ...def.goal, ...(parsed.goal || {}) },
+            plan: parsed.plan && typeof parsed.plan === 'object' ? { ...def.plan, ...parsed.plan } : def.plan,
+            meals: Array.isArray(parsed.meals) && parsed.meals.length ? parsed.meals : def.meals,
+            completedByWeekDay: parsed.completedByWeekDay || {},
+            dailyDiet: parsed.dailyDiet || {},
+            kneeToday: kToday,
+            checkIns: Array.isArray(parsed.checkIns) ? parsed.checkIns : []
+          };
+        } catch (err) {
+          memoryFallback = true;
+          return createDefaultState();
+        }
+      }
+
+      function saveState() {
+        if (memoryFallback) return;
+        try {
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          memoryFallback = true;
+        }
+      }
+
+      function getTodayDiet() {
+        const key = getTodayISO();
+        if (!state.dailyDiet[key]) {
+          state.dailyDiet[key] = { checkedSlots: [], slotMealId: {}, extraFoods: [], water: 0 };
+        }
+        return state.dailyDiet[key];
+      }
+
+      function getCompletedList(day) {
+        const k = `w${state.weekNumber}_${day}`;
+        if (!Array.isArray(state.completedByWeekDay[k])) state.completedByWeekDay[k] = [];
+        return state.completedByWeekDay[k];
+      }
+
+      function getKneeState() {
+        const today = getTodayISO();
+        if (state.kneeToday.date !== today) {
+          state.kneeToday = { date: today, pain: Number(state.kneeToday.pain) || 2, stiffness: Number(state.kneeToday.stiffness) || 2 };
+          saveState();
+        }
+        return state.kneeToday;
+      }
+
+      function getTrafficLight(pain) {
+        if (state.flareUpMode || pain >= 6) {
+          return {
+            cls: 'status-red',
+            emoji: '🔴',
+            label: 'RED // FLARE-UP (6+)',
+            advice: 'Flare-Up active: skip runs & high-load knee drills. Focus on 5x45s Wall-Sits, chest, and core.'
+          };
+        }
+        if (pain >= 4) {
+          return {
+            cls: 'status-amber',
+            emoji: '🟡',
+            label: 'YELLOW // CAUTION (4-5)',
+            advice: 'Monitor closely. Trim run volume, avoid hills/deep flexion, and prioritize 45s Wall-Sit isometrics.'
+          };
+        }
+        return {
+          cls: 'status-green',
+          emoji: '🟢',
+          label: 'GREEN // SAFE (0-3)',
+          advice: 'Good to train as planned. Keep pain <= 3/10 during loading and returning to baseline within 24h.'
+        };
+      }
+
+      function isHighKneeLoad(ex) {
+        const t = `${ex.name} ${ex.category}`.toLowerCase();
+        return ex.category === 'Run' || t.includes('squat') || t.includes('lunge') || t.includes('step-down');
+      }
+
+      function getCompatibleMeals(slotKey) {
+        return state.meals.filter(m => {
+          const normalizedSlot = m.slot === 'afternoonSnack' ? 'snack' : m.slot === 'eveningSnack' ? 'evening' : m.slot;
+          if (normalizedSlot !== slotKey) return false;
+          if (state.dietType === 'vegan') return m.diet === 'vegan' || m.diet === 'both';
+          return true;
+        });
+      }
+
+      function getActiveMealForSlot(slotKey) {
+        const list = getCompatibleMeals(slotKey);
+        if (!list.length) return null;
+        const savedId = getTodayDiet().slotMealId[slotKey];
+        return list.find(m => m.id === savedId) || list[0];
+      }
+
+      function getTodayNutritionTotals() {
+        const diet = getTodayDiet();
+        let kcal = 0, protein = 0, fiber = 0;
+        MEAL_SLOTS.forEach(s => {
+          if (diet.checkedSlots.includes(s.key)) {
+            const m = getActiveMealForSlot(s.key);
+            if (m) {
+              kcal += Number(m.kcal) || 0;
+              protein += Number(m.protein) || 0;
+              fiber += Number(m.fiber) || 0;
+            }
+          }
+        });
+        (diet.extraFoods || []).forEach(f => {
+          kcal += Number(f.kcal) || 0;
+          protein += Number(f.protein) || 0;
+          fiber += Number(f.fiber) || 0;
+        });
+        return { kcal, protein, fiber, water: diet.water || 0 };
+      }
+
+      function eqBadgeClass(eq) {
+        if (eq === '5 kg DB') return 'badge-5kg';
+        if (eq === '10 kg DB') return 'badge-10kg';
+        return 'badge-bw';
+      }
+
+      /* =======================================================================
+         AUTHENTICATION GATE LOGIC
+         ======================================================================= */
+      function isDeviceUnlocked() {
+        try {
+          return window.localStorage.getItem(AUTH_STORAGE_KEY) === 'unlocked';
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function unlockDevice() {
+        try {
+          window.localStorage.setItem(AUTH_STORAGE_KEY, 'unlocked');
+        } catch (e) { /* ignore */ }
+        document.getElementById('auth-gate').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        renderApp();
+      }
+
+      function lockDevice() {
+        try {
+          window.localStorage.removeItem(AUTH_STORAGE_KEY);
+        } catch (e) { /* ignore */ }
+        stopModalTimer();
+        stopWallSit();
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('auth-gate').classList.remove('hidden');
+        document.getElementById('auth-password').value = '';
+        document.getElementById('auth-error').classList.add('hidden');
+        showToast('🔒 Device locked');
+      }
+
+      function initAuthGate() {
+        if (isDeviceUnlocked()) {
+          document.getElementById('auth-gate').classList.add('hidden');
+          document.getElementById('app-shell').classList.remove('hidden');
+          renderApp();
+        } else {
+          document.getElementById('auth-gate').classList.remove('hidden');
+          document.getElementById('app-shell').classList.add('hidden');
+        }
+
+        const pwdInput = document.getElementById('auth-password');
+        const pwdToggle = document.getElementById('auth-pwd-toggle');
+        const authForm = document.getElementById('auth-form');
+        const authErr = document.getElementById('auth-error');
+        const authCard = document.getElementById('auth-card');
+
+        pwdToggle.addEventListener('click', () => {
+          const isPwd = pwdInput.type === 'password';
+          pwdInput.type = isPwd ? 'text' : 'password';
+          pwdToggle.textContent = isPwd ? '🙈' : '👁️';
+        });
+
+        authForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const entered = pwdInput.value.trim();
+          if (entered === APP_PASSWORD) {
+            authErr.classList.add('hidden');
+            unlockDevice();
+            showToast('✅ Device authorized');
+          } else {
+            authErr.classList.remove('hidden');
+            authCard.classList.remove('shake');
+            void authCard.offsetWidth;
+            authCard.classList.add('shake');
+            pwdInput.select();
+          }
+        });
+      }
+
+      /* =======================================================================
+         MODALS & TIMERS
+         ======================================================================= */
+      let pendingConfirmFn = null;
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.add('open');
+        document.body.classList.add('modal-open');
+      }
+
+      function closeAllModals() {
+        document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+        document.body.classList.remove('modal-open');
+        stopModalTimer();
+        pendingConfirmFn = null;
+      }
+
+      function openConfirm(title, message, onConfirm) {
+        document.getElementById('confirm-title').textContent = title;
+        document.getElementById('confirm-message').textContent = message;
+        pendingConfirmFn = onConfirm;
+        openModal('modal-confirm');
+      }
+
+      // Quick Modal Timer
+      const mt = { total: 45, left: 45, running: false, intervalId: null };
+
+      function stopModalTimer() {
+        if (mt.intervalId !== null) {
+          clearInterval(mt.intervalId);
+          mt.intervalId = null;
+        }
+        mt.running = false;
+      }
+
+      function updateModalTimerUI() {
+        const disp = document.getElementById('mt-display');
+        const status = document.getElementById('mt-status');
+        const btn = document.getElementById('mt-toggle');
+        const ring = document.getElementById('mt-ring');
+        if (!disp) return;
+        disp.textContent = formatTime(mt.left);
+        status.textContent = mt.left === 0 ? 'DONE ✅' : mt.running ? 'RUNNING' : 'READY';
+        btn.innerHTML = mt.running ? '<span class="em">⏸️</span> Pause' : '<span class="em">▶️</span> Start';
+        const circ = 326.73;
+        ring.style.strokeDashoffset = String(circ * (1 - mt.left / (mt.total || 1)));
+      }
+
+      function openQuickTimer(seconds, title) {
+        stopModalTimer();
+        mt.total = Math.max(5, Number(seconds) || 45);
+        mt.left = mt.total;
+        document.getElementById('mt-title').innerHTML = `<span class="em">⏱️</span> ${esc(title || 'Exercise Timer')}`;
+        updateModalTimerUI();
+        openModal('modal-timer');
+      }
+
+      function toggleModalTimer() {
+        if (mt.running) {
+          stopModalTimer();
+          updateModalTimerUI();
+          return;
+        }
+        if (mt.left <= 0) mt.left = mt.total;
+        mt.running = true;
+        updateModalTimerUI();
+        mt.intervalId = setInterval(() => {
+          mt.left -= 1;
+          if (mt.left <= 0) {
+            mt.left = 0;
+            stopModalTimer();
+            playBeep();
+          }
+          updateModalTimerUI();
+        }, 1000);
+      }
+
+      // 5x45s Wall-Sit Protocol Timer
+      const ws = { set: 1, maxSets: 5, phase: 'hold', total: 45, left: 45, running: false, intervalId: null };
+
+      function stopWallSit() {
+        if (ws.intervalId !== null) {
+          clearInterval(ws.intervalId);
+          ws.intervalId = null;
+        }
+        ws.running = false;
+      }
+
+      function updateWallSitDOM() {
+        const disp = document.getElementById('ws-display');
+        const phaseEl = document.getElementById('ws-phase');
+        const setEl = document.getElementById('ws-set-label');
+        const btn = document.getElementById('ws-toggle');
+        const ring = document.getElementById('ws-ring');
+        if (!disp) return;
+        disp.textContent = formatTime(ws.left);
+        phaseEl.innerHTML = ws.phase === 'hold' ? '<span class="em">🟢</span> HOLD 45s' : '<span class="em">🔵</span> REST 120s';
+        phaseEl.style.color = ws.phase === 'hold' ? 'var(--green)' : 'var(--blue)';
+        setEl.textContent = `Set ${ws.set}/${ws.maxSets}`;
+        btn.innerHTML = ws.running ? '<span class="em">⏸️</span> Pause' : '<span class="em">▶️</span> Start';
+        const circ = 326.73;
+        ring.style.strokeDashoffset = String(circ * (1 - ws.left / (ws.total || 1)));
+        ring.setAttribute('stroke', ws.phase === 'hold' ? '#3fb950' : '#58a6ff');
+      }
+
+      function advanceWallSitPhase(beep) {
+        if (beep) playBeep();
+        if (ws.phase === 'hold') {
+          if (ws.set >= ws.maxSets) {
+            stopWallSit();
+            ws.left = 0;
+            showToast('✅ 5x45s Wall-Sit complete!');
+            updateWallSitDOM();
+            return;
+          }
+          ws.phase = 'rest';
+          ws.total = 120;
+          ws.left = 120;
+        } else {
+          ws.set = Math.min(ws.maxSets, ws.set + 1);
+          ws.phase = 'hold';
+          ws.total = 45;
+          ws.left = 45;
+        }
+        updateWallSitDOM();
+      }
+
+      function toggleWallSit() {
+        if (ws.running) {
+          stopWallSit();
+          updateWallSitDOM();
+          return;
+        }
+        if (ws.left <= 0) {
+          ws.set = 1; ws.phase = 'hold'; ws.total = 45; ws.left = 45;
+        }
+        ws.running = true;
+        updateWallSitDOM();
+        ws.intervalId = setInterval(() => {
+          ws.left -= 1;
+          if (ws.left <= 0) advanceWallSitPhase(true);
+          else updateWallSitDOM();
+        }, 1000);
+      }
+
+      function resetWallSit() {
+        stopWallSit();
+        ws.set = 1; ws.phase = 'hold'; ws.total = 45; ws.left = 45;
+        updateWallSitDOM();
+      }
+
+      /* =======================================================================
+         MAIN RENDERER
+         ======================================================================= */
+      function renderApp() {
+        document.getElementById('header-prompt').innerHTML = `week-${state.weekNumber}</span>`;
+        document.getElementById('header-week-badge').textContent = `W${state.weekNumber}`;
+        document.querySelectorAll('#bottom-nav .nav-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.tab === state.activeTab);
+        });
+
+        const main = document.getElementById('app-main');
+        if (state.activeTab === 'today') main.innerHTML = renderTodayTab();
+        else if (state.activeTab === 'plan') main.innerHTML = renderPlanTab();
+        else if (state.activeTab === 'knee') {
+          main.innerHTML = renderKneeTab();
+          updateWallSitDOM();
+        }
+        else if (state.activeTab === 'diet') main.innerHTML = renderDietTab();
+        else if (state.activeTab === 'checkin') main.innerHTML = renderCheckInTab();
+      }
+
+      /* --- TAB 1: 📅 TODAY --- */
+      function renderTodayTab() {
+        const day = state.selectedDay;
+        const knee = getKneeState();
+        const tl = getTrafficLight(knee.pain);
+        const exercises = state.plan[day] || [];
+        const completed = getCompletedList(day);
+        const doneCount = exercises.filter(ex => completed.includes(ex.id)).length;
+        const pct = exercises.length ? Math.round((doneCount / exercises.length) * 100) : 0;
+        const totals = getTodayNutritionTotals();
+        const kcalPct = Math.min(100, Math.round((totals.kcal / (state.targets.kcal || 1)) * 100));
+        const protPct = Math.min(100, Math.round((totals.protein / (state.targets.protein || 1)) * 100));
+
+        return `
+          <div class="stack">
+            <div>
+              <div class="row-between">
+                <h2 class="section-title"><span class="em">📅</span> ${DAY_FULL[day]}</h2>
+                <span class="week-pill">Week ${state.weekNumber}</span>
+              </div>
+            </div>
+
+            <div class="day-scroll">
+              ${DAYS.map(d => `<button type="button" class="day-pill ${d === day ? 'active' : ''}" data-action="select-day" data-day="${d}">${d}</button>`).join('')}
+            </div>
+
+            <div class="status-banner ${tl.cls}">
+              <div class="row-between">
+                <span class="status-title"><span class="em">${tl.emoji}</span> ${tl.label}</span>
+                <button type="button" class="btn btn-sm" data-action="nav" data-tab="knee"><span class="em">🦵</span> ${knee.pain}/10</button>
+              </div>
+              <p class="muted" style="margin:0;color:var(--text)">${tl.advice}</p>
+            </div>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <div>
+                  <h3 class="card-title"><span class="em">💪</span> Workout Queue</h3>
+                  <p class="muted mono" style="margin:2px 0 0">${doneCount}/${exercises.length} tasks (${pct}%)</p>
+                </div>
+                <button type="button" class="btn btn-primary btn-sm" data-action="open-add-exercise" data-day="${day}"><span class="em">➕</span> Add</button>
+              </div>
+              <div class="progress-track"><div class="progress-fill green" style="width:${pct}%"></div></div>
+              <div class="stack-sm" style="margin-top:4px">
+                ${exercises.length ? exercises.map(ex => renderExerciseCard(ex, day, completed.includes(ex.id))).join('') : '<p class="muted">No exercises scheduled. Tap ➕ Add.</p>'}
+              </div>
+            </section>
+
+            <section class="card stack-sm">
+              <p class="code-comment">// daily_metrics.json</p>
+              <div class="grid-2">
+                <div class="card-tight">
+                  <div class="row-between"><span class="muted mono">KCAL</span><strong class="mono" style="font-size:12px">${totals.kcal}/${state.targets.kcal}</strong></div>
+                  <div class="progress-track" style="margin-top:6px"><div class="progress-fill" style="width:${kcalPct}%"></div></div>
+                </div>
+                <div class="card-tight">
+                  <div class="row-between"><span class="muted mono">PROT</span><strong class="mono" style="font-size:12px">${totals.protein}g/${state.targets.protein}g</strong></div>
+                  <div class="progress-track" style="margin-top:6px"><div class="progress-fill green" style="width:${protPct}%"></div></div>
+                </div>
+              </div>
+
+              <div class="card-tight row-between">
+                <div>
+                  <strong class="mono" style="font-size:12px"><span class="em">💧</span> Water: ${totals.water}/${state.targets.water}</strong>
+                  <div class="muted">${(totals.water * 0.25).toFixed(2)} L logged</div>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-sm" data-action="water" data-delta="-1">−</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-action="water" data-delta="1">+1</button>
+                </div>
+              </div>
+
+              <button type="button" class="btn btn-green btn-block" data-action="nav" data-tab="checkin"><span class="em">📊</span> Open Daily Check-In</button>
+            </section>
+          </div>
+        `;
+      }
+
+      function renderExerciseCard(ex, day, isDone) {
+        const adapted = state.flareUpMode && isHighKneeLoad(ex);
+        const catEm = CAT_EMOJI[ex.category] || '💪';
+        const eqEm = EQ_EMOJI[ex.equipment] || '🤸';
+        return `
+          <div class="item-card ${isDone ? 'done' : ''} ${adapted ? 'adapted' : ''}">
+            <div class="row" style="align-items:flex-start">
+              <button type="button" class="check-btn ${isDone ? 'checked' : ''}" data-action="toggle-ex" data-day="${day}" data-id="${esc(ex.id)}" aria-label="Toggle completed">
+                ${isDone ? '<span class="em">✅</span>' : ''}
+              </button>
+              <div style="flex:1;min-width:0">
+                <p class="item-name">${esc(ex.name)}</p>
+                <div class="row-wrap" style="margin-top:5px">
+                  <span class="badge badge-blue"><span class="em">${catEm}</span> ${esc(ex.category)}</span>
+                  <span class="badge ${eqBadgeClass(ex.equipment)}"><span class="em">${eqEm}</span> ${esc(ex.equipment)}</span>
+                </div>
+                <p class="muted mono" style="margin:6px 0 0;color:var(--text)">${esc(ex.sets)}</p>
+                ${adapted ? '<p class="mono" style="margin:5px 0 0;font-size:11px;color:var(--red)"><span class="em">🔴</span> Flare-Up Swap: Replace with 5x45s Wall-Sit or flat walk.</p>' : ''}
+                ${ex.cues ? `
+                  <details class="cues" style="margin-top:6px">
+                    <summary>// form_cues ▾</summary>
+                    <p>${esc(ex.cues)}</p>
+                  </details>
+                ` : ''}
+              </div>
+            </div>
+            <div class="row-between" style="padding-top:6px;border-top:1px dashed var(--border)">
+              <div>
+                ${ex.timer > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-action="open-quick-timer" data-seconds="${ex.timer}" data-title="${esc(ex.name)}"><span class="em">⏱️</span> ${ex.timer}s</button>` : '<span class="muted mono" style="font-size:11px">--no-timer</span>'}
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-sm" data-action="edit-ex" data-day="${day}" data-id="${esc(ex.id)}"><span class="em">✏️</span></button>
+                <button type="button" class="btn btn-danger btn-sm" data-action="delete-ex" data-day="${day}" data-id="${esc(ex.id)}"><span class="em">🗑️</span></button>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      /* --- TAB 2: 🗓️ PLAN --- */
+      function renderPlanTab() {
+        const phase = PHASE_INFO[state.rehabPhase];
+        return `
+          <div class="stack">
+            <div class="row-between">
+              <div>
+                <h2 class="section-title"><span class="em">🗓️</span> Weekly Plan</h2>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-action="open-add-exercise" data-day="${state.selectedDay}"><span class="em">➕</span> Add Exercise</button>
+            </div>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <span class="week-pill" style="font-size:12px;padding:6px 12px">Week ${state.weekNumber}</span>
+                <div class="row">
+                  <button type="button" class="btn btn-sm" data-action="change-week" data-delta="-1" ${state.weekNumber <= 1 ? 'disabled' : ''}>⬅️ Prev</button>
+                  <button type="button" class="btn btn-purple btn-sm" data-action="change-week" data-delta="1">Next Week ➡️</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="week-notes-input">WEEK_NOTES.MD</label>
+                <textarea id="week-notes-input" class="textarea" data-action="week-notes" placeholder="Log weekly progressions or coach adjustments...">${esc(state.weekNotes)}</textarea>
+              </div>
+            </section>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <div>
+                  <h3 class="card-title"><span class="em">🔴</span> Knee Flare-Up Mode</h3>
+                  <p class="muted" style="margin:2px 0 0">Swaps runs &amp; high-load knee drills to isometrics</p>
+                </div>
+                <button type="button" class="switch ${state.flareUpMode ? 'on' : ''}" data-action="toggle-flareup" role="switch" aria-checked="${state.flareUpMode}" aria-label="Toggle Flare-Up Mode">
+                  <span class="switch-knob"></span>
+                </button>
+              </div>
+              <div class="field" style="padding-top:8px;border-top:1px solid var(--border)">
+                <label for="rehab-phase-select">REHAB_PHASE</label>
+                <select id="rehab-phase-select" class="select" data-action="change-phase">
+                  <option value="1" ${state.rehabPhase === 1 ? 'selected' : ''}>Phase 1: Isometrics &amp; Pain Control</option>
+                  <option value="2" ${state.rehabPhase === 2 ? 'selected' : ''}>Phase 2: Slow Heavy Strength (5/10 kg DB)</option>
+                  <option value="3" ${state.rehabPhase === 3 ? 'selected' : ''}>Phase 3: Energy Storage &amp; Run Progression</option>
+                </select>
+                <p class="muted" style="margin:4px 0 0">${esc(phase.desc)}</p>
+              </div>
+            </section>
+
+            <div class="stack-sm">
+              ${DAYS.map(d => {
+                const list = state.plan[d] || [];
+                const isToday = d === state.selectedDay;
+                return `
+                  <details class="day-accordion ${isToday ? 'is-today' : ''}" ${isToday ? 'open' : ''}>
+                    <summary>
+                      <div class="row">
+                        <span class="badge ${isToday ? 'badge-blue' : ''}">${d}</span>
+                        <strong class="mono" style="font-size:13px">${DAY_FULL[d]}</strong>
+                      </div>
+                      <span class="muted mono">${list.length} items ▾</span>
+                    </summary>
+                    <div class="accordion-body">
+                      ${list.map(ex => {
+                        const adapted = state.flareUpMode && isHighKneeLoad(ex);
+                        return `
+                          <div class="card-tight ${adapted ? 'adapted' : ''}">
+                            <div class="row-between" style="align-items:flex-start">
+                              <div style="min-width:0">
+                                <strong style="font-size:13px">${esc(ex.name)}</strong>
+                                <div class="row-wrap" style="margin-top:4px">
+                                  <span class="badge badge-blue"><span class="em">${CAT_EMOJI[ex.category] || '💪'}</span> ${esc(ex.category)}</span>
+                                  <span class="badge ${eqBadgeClass(ex.equipment)}"><span class="em">${EQ_EMOJI[ex.equipment] || '🤸'}</span> ${esc(ex.equipment)}</span>
+                                </div>
+                                <div class="muted mono" style="margin-top:4px">${esc(ex.sets)}</div>
+                              </div>
+                              <div class="row" style="flex-shrink:0">
+                                <button type="button" class="btn btn-sm" data-action="edit-ex" data-day="${d}" data-id="${esc(ex.id)}"><span class="em">✏️</span></button>
+                                <button type="button" class="btn btn-danger btn-sm" data-action="delete-ex" data-day="${d}" data-id="${esc(ex.id)}"><span class="em">🗑️</span></button>
+                              </div>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                      <button type="button" class="btn btn-primary btn-sm btn-block" data-action="open-add-exercise" data-day="${d}"><span class="em">➕</span> Add to ${d}</button>
+                    </div>
+                  </details>
+                `;
+              }).join('')}
+            </div>
+
+            <button type="button" class="btn btn-danger btn-block" data-action="reset-plan"><span class="em">🔁</span> Reset Default Plan</button>
+          </div>
+        `;
+      }
+
+      /* --- TAB 3: 🦵 KNEE --- */
+      function renderKneeTab() {
+        const knee = getKneeState();
+        const tl = getTrafficLight(knee.pain);
+        return `
+          <div class="stack">
+            <div>
+              <h2 class="section-title"><span class="em">🦵</span> Left Knee Hub</h2>
+            </div>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <strong class="mono" style="font-size:12px">PAIN_LEVEL (0-10)</strong>
+                <span class="badge ${knee.pain <= 3 ? 'badge-green' : knee.pain <= 5 ? 'badge-amber' : 'badge-red'}">${knee.pain} / 10</span>
+              </div>
+              <input type="range" min="0" max="10" value="${knee.pain}" class="dev-slider" data-action="knee-pain-slider" aria-label="Left knee pain" />
+
+              <div class="row-between" style="margin-top:6px">
+                <strong class="mono" style="font-size:12px">MORNING_STIFFNESS (0-10)</strong>
+                <span class="badge badge-blue">${knee.stiffness} / 10</span>
+              </div>
+              <input type="range" min="0" max="10" value="${knee.stiffness}" class="dev-slider" data-action="knee-stiff-slider" aria-label="Morning stiffness" />
+
+              <button type="button" class="btn btn-green btn-sm btn-block" data-action="save-knee-quick"><span class="em">✅</span> Save Knee Check</button>
+
+              <div class="status-banner ${tl.cls}" style="margin-top:4px">
+                <span class="status-title"><span class="em">${tl.emoji}</span> ${tl.label}</span>
+                <p class="muted" style="margin:0;color:var(--text)">${tl.advice}</p>
+              </div>
+            </section>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <div>
+                  <h3 class="card-title"><span class="em">⏱️</span> 5x45s Wall-Sit Protocol</h3>
+                  <p class="muted mono" style="margin:2px 0 0">HOLD 45s 🟢 -> REST 120s 🔵</p>
+                </div>
+                <span id="ws-set-label" class="badge badge-purple">Set ${ws.set}/${ws.maxSets}</span>
+              </div>
+              <div class="timer-ring-wrap">
+                <svg viewBox="0 0 120 120">
+                  <circle cx="60" cy="60" r="52" fill="none" stroke="#21262d" stroke-width="8" />
+                  <circle id="ws-ring" cx="60" cy="60" r="52" fill="none" stroke="#3fb950" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="0" />
+                </svg>
+                <div class="timer-center">
+                  <span id="ws-display" class="timer-digits">${formatTime(ws.left)}</span>
+                  <span id="ws-phase" class="timer-phase" style="color:var(--green)">🟢 HOLD 45s</span>
+                </div>
+              </div>
+              <div class="grid-3">
+                <button type="button" id="ws-toggle" class="btn btn-green btn-sm" data-action="ws-toggle"><span class="em">▶️</span> Start</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="ws-skip">⏭️ Skip</button>
+                <button type="button" class="btn btn-sm" data-action="ws-reset"><span class="em">🔁</span> Reset</button>
+              </div>
+            </section>
+
+            <section class="card stack-sm">
+              <h3 class="card-title"><span class="em">📈</span> Knee Pain Trend</h3>
+              ${renderKneeSVG()}
+            </section>
+          </div>
+        `;
+      }
+
+      /* --- TAB 4: 🥗 DIET --- */
+      function renderDietTab() {
+        const diet = getTodayDiet();
+        const totals = getTodayNutritionTotals();
+        const t = state.targets;
+        const kcalPct = Math.min(100, Math.round((totals.kcal / (t.kcal || 1)) * 100));
+        const protPct = Math.min(100, Math.round((totals.protein / (t.protein || 1)) * 100));
+        const fibPct = Math.min(100, Math.round((totals.fiber / (t.fiber || 1)) * 100));
+        const customMeals = state.meals.filter(m => m.isCustom);
+
+        return `
+          <div class="stack">
+            <div>
+              <h2 class="section-title"><span class="em">🥗</span> Vegetarian Diet</h2>
+            </div>
+
+            <div class="segmented">
+              <button type="button" class="seg-btn ${state.dietType === 'vegetarian' ? 'active' : ''}" data-action="set-diet-type" data-val="vegetarian"><span class="em">🥚</span> Lacto-Ovo</button>
+              <button type="button" class="seg-btn ${state.dietType === 'vegan' ? 'active' : ''}" data-action="set-diet-type" data-val="vegan"><span class="em">🌱</span> Vegan</button>
+            </div>
+
+            <section class="card stack-sm">
+              <div class="grid-3">
+                <div class="field"><label for="tgt-kcal">KCAL</label><input id="tgt-kcal" type="number" step="50" value="${t.kcal}" class="input" data-action="update-target" data-field="kcal" /></div>
+                <div class="field"><label for="tgt-prot">PROT(g)</label><input id="tgt-prot" type="number" step="5" value="${t.protein}" class="input" data-action="update-target" data-field="protein" /></div>
+                <div class="field"><label for="tgt-fib">FIBER(g)</label><input id="tgt-fib" type="number" step="2" value="${t.fiber}" class="input" data-action="update-target" data-field="fiber" /></div>
+              </div>
+              <div class="stack-sm" style="margin-top:4px">
+                <div>
+                  <div class="row-between"><span class="muted mono">CALORIES</span><strong class="mono" style="font-size:12px">${totals.kcal}/${t.kcal}</strong></div>
+                  <div class="progress-track" style="margin-top:4px"><div class="progress-fill ${totals.kcal > t.kcal ? 'amber' : ''}" style="width:${kcalPct}%"></div></div>
+                </div>
+                <div>
+                  <div class="row-between"><span class="muted mono">PROTEIN</span><strong class="mono" style="font-size:12px">${totals.protein}g/${t.protein}g</strong></div>
+                  <div class="progress-track" style="margin-top:4px"><div class="progress-fill green" style="width:${protPct}%"></div></div>
+                </div>
+                <div>
+                  <div class="row-between"><span class="muted mono">FIBER</span><strong class="mono" style="font-size:12px">${totals.fiber}g/${t.fiber}g</strong></div>
+                  <div class="progress-track" style="margin-top:4px"><div class="progress-fill purple" style="width:${fibPct}%"></div></div>
+                </div>
+              </div>
+            </section>
+
+            <div class="grid-2">
+              <button type="button" class="btn btn-primary btn-sm" data-action="open-add-meal"><span class="em">➕</span> Add Meal</button>
+              <button type="button" class="btn btn-green btn-sm" data-action="open-extra-food"><span class="em">➕</span> Log Extra</button>
+            </div>
+
+            <div class="stack-sm">
+              ${MEAL_SLOTS.map(slot => {
+                const meal = getActiveMealForSlot(slot.key);
+                const checked = diet.checkedSlots.includes(slot.key);
+                if (!meal) return '';
+                return `
+                  <div class="item-card ${checked ? 'done' : ''}">
+                    <div class="row" style="align-items:flex-start">
+                      <button type="button" class="check-btn ${checked ? 'checked' : ''}" data-action="toggle-meal" data-slot="${slot.key}" aria-label="Toggle ${slot.label}">
+                        ${checked ? '<span class="em">✅</span>' : ''}
+                      </button>
+                      <div style="flex:1;min-width:0">
+                        <div class="row-between">
+                          <span class="muted mono" style="font-size:11px"><span class="em">${slot.emoji}</span> ${slot.label.toUpperCase()}</span>
+                          <button type="button" class="btn btn-sm" data-action="swap-meal" data-slot="${slot.key}"><span class="em">🔄</span> Swap</button>
+                        </div>
+                        <p class="item-name" style="margin-top:3px">${esc(meal.name)}</p>
+                        ${meal.notes ? `<p class="muted" style="margin:3px 0 0">${esc(meal.notes)}</p>` : ''}
+                        <div class="row-wrap" style="margin-top:6px">
+                          <span class="badge">${meal.kcal} kcal</span>
+                          <span class="badge badge-green">${meal.protein}g P</span>
+                          <span class="badge badge-blue">${meal.fiber}g F</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <section class="card row-between">
+              <div>
+                <strong class="mono" style="font-size:13px"><span class="em">💧</span> Hydration: ${totals.water}/12</strong>
+                <div class="muted">${(totals.water * 0.25).toFixed(2)} L today</div>
+              </div>
+              <div class="row">
+                <button type="button" class="btn btn-sm" data-action="water" data-delta="-1">−</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="water" data-delta="1">+1</button>
+              </div>
+            </section>
+
+            ${(diet.extraFoods || []).length ? `
+              <section class="card stack-sm">
+                <h3 class="card-title">Extra Foods Today</h3>
+                ${diet.extraFoods.map(f => `
+                  <div class="card-tight row-between">
+                    <div style="min-width:0">
+                      <strong style="font-size:13px">${esc(f.name)}</strong>
+                      <div class="muted mono">${f.kcal} kcal • ${f.protein}g P • ${f.fiber}g F</div>
+                    </div>
+                    <button type="button" class="btn btn-danger btn-sm" data-action="delete-extra-food" data-id="${esc(f.id)}"><span class="em">🗑️</span></button>
+                  </div>
+                `).join('')}
+              </section>
+            ` : ''}
+
+            <details class="day-accordion">
+              <summary>
+                <strong class="mono" style="font-size:12px">Custom Meal Library (${customMeals.length})</strong>
+                <span class="muted">▾</span>
+              </summary>
+              <div class="accordion-body">
+                ${customMeals.length ? customMeals.map(m => `
+                  <div class="card-tight row-between">
+                    <div style="min-width:0">
+                      <strong style="font-size:13px">${esc(m.name)}</strong>
+                      <div class="muted mono">${m.kcal} kcal • ${m.protein}g P • ${m.fiber}g F</div>
+                    </div>
+                    <div class="row">
+                      <button type="button" class="btn btn-sm" data-action="edit-meal" data-id="${esc(m.id)}"><span class="em">✏️</span></button>
+                      <button type="button" class="btn btn-danger btn-sm" data-action="delete-meal" data-id="${esc(m.id)}"><span class="em">🗑️</span></button>
+                    </div>
+                  </div>
+                `).join('') : '<p class="muted" style="margin:0">No custom meals yet.</p>'}
+              </div>
+            </details>
+          </div>
+        `;
+      }
+
+      /* --- TAB 5: 📊 CHECK-IN --- */
+      function renderCheckInTab() {
+        const knee = getKneeState();
+        const latest = state.checkIns.length ? state.checkIns[state.checkIns.length - 1] : null;
+        const currentW = latest ? latest.weight : state.goal.startWeight;
+        const goalW = Number((state.goal.startWeight - state.goal.targetLoss).toFixed(1));
+
+        return `
+          <div class="stack">
+            <div>
+              <h2 class="section-title"><span class="em">📊</span> Check-In &amp; Logs</h2>
+            </div>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <strong class="mono" style="font-size:12px">CHAT_EXPORT</strong>
+                <span class="badge badge-green">No AI • Direct Paste</span>
+              </div>
+              <div class="grid-2">
+                <button type="button" class="btn btn-primary btn-sm" data-action="copy-summary" data-mode="daily"><span class="em">📋</span> Copy Daily</button>
+                <button type="button" class="btn btn-purple btn-sm" data-action="copy-summary" data-mode="weekly"><span class="em">📆</span> Copy Weekly</button>
+              </div>
+              <div id="summary-preview-wrap" class="hidden">
+                <textarea id="summary-preview" class="summary-preview" readonly aria-label="Summary preview"></textarea>
+              </div>
+            </section>
+
+            <section class="card stack-sm">
+              <div class="row-between">
+                <strong class="mono" style="font-size:12px">WEIGHT_TARGET (-5 to -10 kg)</strong>
+                <span class="badge badge-green">Goal: ${goalW} kg</span>
+              </div>
+              <div class="grid-2">
+                <div class="field"><label for="goal-start">START (kg)</label><input id="goal-start" type="number" step="0.1" value="${state.goal.startWeight}" class="input" data-action="update-goal" data-field="startWeight" /></div>
+                <div class="field"><label for="goal-loss">LOSS_GOAL (kg)</label><input id="goal-loss" type="number" step="0.5" min="5" max="10" value="${state.goal.targetLoss}" class="input" data-action="update-goal" data-field="targetLoss" /></div>
+              </div>
+            </section>
+
+            <form id="form-checkin" class="card stack-sm">
+              <h3 class="card-title"><span class="em">📝</span> Daily Check-In</h3>
+              <div class="grid-2">
+                <div class="field"><label for="ci-date">DATE</label><input id="ci-date" type="date" value="${getTodayISO()}" required class="input" /></div>
+                <div class="field"><label for="ci-weight">WEIGHT (kg)</label><input id="ci-weight" type="number" step="0.1" value="${currentW}" required class="input" /></div>
+              </div>
+              <div class="grid-2">
+                <div class="field"><label for="ci-knee">KNEE_PAIN (0-10)</label><input id="ci-knee" type="number" min="0" max="10" value="${knee.pain}" required class="input" /></div>
+                <div class="field"><label for="ci-stiff">STIFFNESS (0-10)</label><input id="ci-stiff" type="number" min="0" max="10" value="${knee.stiffness}" required class="input" /></div>
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label for="ci-energy">ENERGY (1-5 ⚡)</label>
+                  <select id="ci-energy" class="select">
+                    <option value="5">5 ⚡ High</option>
+                    <option value="4" selected>4 ⚡ Good</option>
+                    <option value="3">3 ⚡ Moderate</option>
+                    <option value="2">2 ⚡ Low</option>
+                    <option value="1">1 ⚡ Drained</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="ci-diet-adh">DIET_ADHERENCE (%)</label>
+                  <input id="ci-diet-adh" type="number" min="0" max="100" value="90" class="input" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label>MOOD</label>
+                <div class="grid-5">
+                  ${MOODS.map(m => `<button type="button" class="mood-btn em ${state.draftMood === m ? 'active' : ''}" data-action="pick-mood" data-val="${m}">${m}</button>`).join('')}
+                </div>
+              </div>
+
+              <div class="grid-2">
+                <label class="row" style="cursor:pointer;font-family:var(--mono);font-size:12px">
+                  <input type="checkbox" id="ci-workout-done" checked style="width:18px;height:18px;accent-color:var(--green)" />
+                  <span>Workout Done</span>
+                </label>
+                <div class="field">
+                  <label for="ci-run-km">RUN_LOGGED (km)</label>
+                  <input id="ci-run-km" type="number" step="0.1" min="0" value="0" class="input" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="ci-notes">NOTES</label>
+                <textarea id="ci-notes" class="textarea" placeholder="Knee response, satiety, chest/core strength..."></textarea>
+              </div>
+              <button type="submit" class="btn btn-green btn-block"><span class="em">✅</span> Save Check-In</button>
+            </form>
+
+            <section class="card stack-sm">
+              <h3 class="card-title"><span class="em">📉</span> Weight Trend (kg)</h3>
+              ${renderWeightSVG()}
+            </section>
+
+            <section class="card stack-sm">
+              <h3 class="card-title"><span class="em">🦵</span> Knee Pain Trend</h3>
+              ${renderKneeSVG()}
+            </section>
+
+            <section class="card stack-sm">
+              <h3 class="card-title">History (${state.checkIns.length})</h3>
+              ${state.checkIns.length ? [...state.checkIns].reverse().slice(0, 10).map(c => `
+                <div class="card-tight">
+                  <div class="row-between">
+                    <strong class="mono" style="font-size:12px">${esc(c.date)} <span class="em">${esc(c.mood || '🙂')}</span></strong>
+                    <div class="row">
+                      <span class="badge">${c.weight} kg</span>
+                      <span class="badge ${c.kneePain <= 3 ? 'badge-green' : c.kneePain <= 5 ? 'badge-amber' : 'badge-red'}">🦵 ${c.kneePain}</span>
+                      <button type="button" class="btn btn-danger btn-sm" data-action="delete-checkin" data-date="${esc(c.date)}"><span class="em">🗑️</span></button>
+                    </div>
+                  </div>
+                  <div class="muted mono" style="margin-top:4px;font-size:11px">⚡${c.energy}/5 • Diet ${c.dietAdherence ?? 90}%${Number(c.runKm) > 0 ? ` • 🏃‍♂️ ${c.runKm}km` : ''}</div>
+                  ${c.notes ? `<p class="muted" style="margin:4px 0 0;color:var(--text)">${esc(c.notes)}</p>` : ''}
+                </div>
+              `).join('') : '<p class="muted" style="margin:0">No check-ins logged yet.</p>'}
+            </section>
+
+            <section class="card stack-sm">
+              <p class="code-comment">// backup_and_security.sh</p>
+              <div class="grid-2">
+                <button type="button" class="btn btn-sm" data-action="export-json"><span class="em">💾</span> Export JSON</button>
+                <label class="btn btn-sm" style="cursor:pointer">
+                  <span><span class="em">📂</span> Import JSON</span>
+                  <input type="file" id="import-json-input" accept=".json,application/json" class="hidden" />
+                </label>
+              </div>
+              <button type="button" class="btn btn-danger btn-sm btn-block" data-action="lock-device"><span class="em">🔒</span> Lock Device</button>
+            </section>
+          </div>
+        `;
+      }
+
+      /* =======================================================================
+         INLINE SVG TREND CHARTS (DARK DEVELOPER THEME)
+         ======================================================================= */
+      function renderKneeSVG() {
+        const data = state.checkIns.slice(-10);
+        if (data.length < 2) {
+          return '<p class="muted mono" style="padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;text-align:center;margin:0">Log >= 2 check-ins to render chart</p>';
+        }
+        const W = 440, H = 155, pad = 26;
+        const x = i => pad + (i / (data.length - 1)) * (W - pad * 2);
+        const y = v => H - pad - (v / 10) * (H - pad * 2);
+        const pts = data.map((d, i) => `${x(i)},${y(d.kneePain)}`).join(' ');
+        const y3 = y(3);
+        return `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0d1117;border:1px solid #30363d;border-radius:10px">
+            <rect x="${pad}" y="${y3}" width="${W - pad * 2}" height="${y(0) - y3}" fill="#3fb950" opacity="0.12" />
+            <line x1="${pad}" y1="${y3}" x2="${W - pad}" y2="${y3}" stroke="#3fb950" stroke-width="1.2" stroke-dasharray="4 4" />
+            <text x="${W - pad - 2}" y="${y3 - 4}" text-anchor="end" font-size="9" font-family="monospace" fill="#3fb950">safe &lt;= 3/10</text>
+            <polyline fill="none" stroke="#58a6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+            ${data.map((d, i) => {
+              const fill = d.kneePain <= 3 ? '#3fb950' : d.kneePain <= 5 ? '#d29922' : '#f85149';
+              return `
+                <circle cx="${x(i)}" cy="${y(d.kneePain)}" r="4.2" fill="${fill}" stroke="#0d1117" stroke-width="1.5" />
+                <text x="${x(i)}" y="${y(d.kneePain) - 7}" text-anchor="middle" font-size="9" font-family="monospace" fill="#e6edf3">${d.kneePain}</text>
+                <text x="${x(i)}" y="${H - 7}" text-anchor="middle" font-size="9" font-family="monospace" fill="#8b949e">${esc(d.date.slice(5))}</text>
+              `;
+            }).join('')}
+          </svg>
+        `;
+      }
+
+      function renderWeightSVG() {
+        const data = state.checkIns.slice(-10);
+        if (data.length < 2) {
+          return '<p class="muted mono" style="padding:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;text-align:center;margin:0">Log >= 2 check-ins to render chart</p>';
+        }
+        const W = 440, H = 165, pad = 28;
+        const weights = data.map(d => d.weight);
+        const lowGoal = state.goal.startWeight - 10;
+        const highGoal = state.goal.startWeight - 5;
+        const minY = Math.min(...weights, lowGoal) - 1;
+        const maxY = Math.max(...weights, state.goal.startWeight) + 1;
+        const x = i => pad + (i / (data.length - 1)) * (W - pad * 2);
+        const y = v => H - pad - ((v - minY) / (maxY - minY || 1)) * (H - pad * 2);
+        const pts = data.map((d, i) => `${x(i)},${y(d.weight)}`).join(' ');
+        const bandY = y(highGoal);
+        const bandH = Math.max(4, y(lowGoal) - bandY);
+        return `
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#0d1117;border:1px solid #30363d;border-radius:10px">
+            <rect x="${pad}" y="${bandY}" width="${W - pad * 2}" height="${bandH}" fill="#3fb950" opacity="0.14" />
+            <text x="${W - pad - 4}" y="${bandY + 11}" text-anchor="end" font-size="9" font-family="monospace" fill="#3fb950">target (-5 to -10 kg)</text>
+            <polyline fill="none" stroke="#bc8cff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" points="${pts}" />
+            ${data.map((d, i) => `
+              <circle cx="${x(i)}" cy="${y(d.weight)}" r="4.2" fill="#0d1117" stroke="#bc8cff" stroke-width="2" />
+              <text x="${x(i)}" y="${y(d.weight) - 7}" text-anchor="middle" font-size="9" font-family="monospace" fill="#e6edf3">${d.weight}</text>
+              <text x="${x(i)}" y="${H - 7}" text-anchor="middle" font-size="9" font-family="monospace" fill="#8b949e">${esc(d.date.slice(5))}</text>
+            `).join('')}
+          </svg>
+        `;
+      }
+
+      /* =======================================================================
+         SUMMARY EXPORT & CLIPBOARD
+         ======================================================================= */
+      function buildSummaryText(mode) {
+        const knee = getKneeState();
+        const totals = getTodayNutritionTotals();
+        const day = state.selectedDay;
+        const dayEx = state.plan[day] || [];
+        const doneIds = getCompletedList(day);
+        const doneNames = dayEx.filter(e => doneIds.includes(e.id)).map(e => e.name);
+
+        if (mode === 'daily') {
+          const ci = state.checkIns.find(c => c.date === getTodayISO()) || state.checkIns[state.checkIns.length - 1];
+          const w = ci ? ci.weight : state.goal.startWeight;
+          return [
+            `[STRIDE & REBUILD // DAILY LOG — ${getTodayISO()} | Week ${state.weekNumber}, ${DAY_FULL[day]}]`,
+            `Weight: ${w} kg (Start ${state.goal.startWeight} kg | Target -${state.goal.targetLoss} kg)`,
+            `Left Knee: Pain ${knee.pain}/10 | Stiffness ${knee.stiffness}/10 | Phase ${state.rehabPhase}${state.flareUpMode ? ' | FLARE-UP ON' : ''}`,
+            `Workout (${doneNames.length}/${dayEx.length}): ${doneNames.length ? doneNames.join(', ') : 'None checked'}${ci && Number(ci.runKm) > 0 ? ` | Run: ${ci.runKm} km` : ''}`,
+            `Diet (${state.dietType}): ${totals.kcal}/${state.targets.kcal} kcal | ${totals.protein}/${state.targets.protein}g P | ${totals.fiber}/${state.targets.fiber}g F | Water: ${totals.water}/12`,
+            ci ? `Status: Energy ${ci.energy}/5 | Mood ${ci.mood || '🙂'} | Diet Adherence ${ci.dietAdherence ?? 90}%` : '',
+            ci && ci.notes ? `Notes: ${ci.notes}` : ''
+          ].filter(Boolean).join('\n');
+        }
+
+        const last7 = state.checkIns.slice(-7);
+        if (!last7.length) {
+          return `[STRIDE & REBUILD // WEEKLY LOG — Week ${state.weekNumber}]\nNo check-ins logged yet. Current knee pain: ${knee.pain}/10.`;
+        }
+        const firstW = last7[0].weight;
+        const lastW = last7[last7.length - 1].weight;
+        const diff = (lastW - firstW).toFixed(1);
+        const avgPain = (last7.reduce((a, b) => a + Number(b.kneePain), 0) / last7.length).toFixed(1);
+        const maxPain = Math.max(...last7.map(c => Number(c.kneePain)));
+        const totalRunKm = last7.reduce((a, b) => a + (Number(b.runKm) || 0), 0).toFixed(1);
+        const runCount = last7.filter(c => Number(c.runKm) > 0).length;
+        const avgEnergy = (last7.reduce((a, b) => a + Number(b.energy), 0) / last7.length).toFixed(1);
+        const notes = last7.filter(c => c.notes).slice(-3).map(c => `- ${c.date}: ${c.notes}`).join('\n');
+
+        return [
+          `[STRIDE & REBUILD // WEEKLY LOG — Week ${state.weekNumber} (${last7.length} check-ins)]`,
+          `Weight: ${firstW} kg -> ${lastW} kg (${Number(diff) > 0 ? '+' : ''}${diff} kg)`,
+          `Left Knee: Avg ${avgPain}/10 | Peak ${maxPain}/10 | Phase ${state.rehabPhase}${state.flareUpMode ? ' (Flare-Up ON)' : ''}`,
+          `Running: ${runCount} runs (${totalRunKm} km total) | Avg Energy: ${avgEnergy}/5`,
+          `Diet Targets (${state.dietType}): ${state.targets.kcal} kcal | ${state.targets.protein}g P | ${state.targets.fiber}g F`,
+          state.weekNotes ? `Week Notes: ${state.weekNotes}` : '',
+          notes ? `Recent Notes:\n${notes}` : ''
+        ].filter(Boolean).join('\n');
+      }
+
+      function copySummary(mode) {
+        const text = buildSummaryText(mode);
+        const wrap = document.getElementById('summary-preview-wrap');
+        const area = document.getElementById('summary-preview');
+        if (wrap && area) {
+          area.value = text;
+          wrap.classList.remove('hidden');
+        }
+        const fallback = () => {
+          try {
+            if (area) {
+              area.focus();
+              area.select();
+              document.execCommand('copy');
+              showToast('📋 Copied to clipboard!');
+            }
+          } catch (e) {
+            showToast('📋 Summary ready below');
+          }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast('📋 Copied to clipboard!')).catch(fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      /* =======================================================================
+         MODAL OPENERS
+         ======================================================================= */
+      function openExerciseModal(day, editId) {
+        document.getElementById('ex-id').value = editId || '';
+        document.getElementById('ex-origin-day').value = day || state.selectedDay;
+        document.getElementById('ex-modal-title').innerHTML = editId ? '<span class="em">✏️</span> Edit Exercise' : '<span class="em">➕</span> Add Exercise';
+        const grid = document.getElementById('ex-days-grid');
+        grid.innerHTML = DAYS.map(d => {
+          const checked = d === (day || state.selectedDay);
+          return `<label class="day-check-label"><input type="checkbox" name="ex-day" value="${d}" ${checked ? 'checked' : ''} ${editId ? 'disabled' : ''} /><span>${d}</span></label>`;
+        }).join('');
+
+        if (editId) {
+          const ex = (state.plan[day] || []).find(e => e.id === editId);
+          if (ex) {
+            document.getElementById('ex-name').value = ex.name;
+            document.getElementById('ex-category').value = ex.category;
+            document.getElementById('ex-equipment').value = ex.equipment;
+            document.getElementById('ex-sets').value = ex.sets;
+            document.getElementById('ex-timer').value = ex.timer || '';
+            document.getElementById('ex-cues').value = ex.cues || '';
+          }
+        } else {
+          document.getElementById('form-exercise').reset();
+          grid.querySelectorAll('input[name="ex-day"]').forEach(cb => { cb.checked = cb.value === (day || state.selectedDay); });
+        }
+        openModal('modal-exercise');
+      }
+
+      function openMealModal(editId) {
+        document.getElementById('meal-id').value = editId || '';
+        document.getElementById('meal-modal-title').innerHTML = editId ? '<span class="em">✏️</span> Edit Meal' : '<span class="em">➕</span> Add Meal to Library';
+        if (editId) {
+          const m = state.meals.find(x => x.id === editId);
+          if (m) {
+            document.getElementById('meal-name').value = m.name;
+            document.getElementById('meal-slot').value = m.slot;
+            document.getElementById('meal-diet').value = m.diet;
+            document.getElementById('meal-kcal').value = m.kcal;
+            document.getElementById('meal-prot').value = m.protein;
+            document.getElementById('meal-fiber').value = m.fiber;
+            document.getElementById('meal-notes').value = m.notes || '';
+          }
+        } else {
+          document.getElementById('form-meal').reset();
+          document.getElementById('meal-diet').value = state.dietType === 'vegan' ? 'vegan' : 'both';
+        }
+        openModal('modal-meal');
+      }
+
+      /* =======================================================================
+         EVENT DELEGATION
+         ======================================================================= */
+      function initEvents() {
+        document.addEventListener('click', (e) => {
+          if (e.target.classList && e.target.classList.contains('modal-backdrop')) {
+            closeAllModals();
+            return;
+          }
+          const btn = e.target.closest('[data-action]');
+          if (!btn) return;
+          const action = btn.dataset.action;
+
+          if (action === 'nav') {
+            state.activeTab = btn.dataset.tab;
+            saveState();
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          } else if (action === 'select-day') {
+            state.selectedDay = btn.dataset.day;
+            saveState();
+            renderApp();
+          } else if (action === 'toggle-ex') {
+            const list = getCompletedList(btn.dataset.day);
+            const idx = list.indexOf(btn.dataset.id);
+            if (idx > -1) list.splice(idx, 1);
+            else list.push(btn.dataset.id);
+            saveState();
+            renderApp();
+          } else if (action === 'open-quick-timer') {
+            openQuickTimer(Number(btn.dataset.seconds), btn.dataset.title);
+          } else if (action === 'mt-preset') {
+            stopModalTimer();
+            mt.total = Number(btn.dataset.seconds) || 45;
+            mt.left = mt.total;
+            updateModalTimerUI();
+          } else if (action === 'mt-toggle') {
+            toggleModalTimer();
+          } else if (action === 'mt-reset') {
+            stopModalTimer();
+            mt.left = mt.total;
+            updateModalTimerUI();
+          } else if (action === 'close-modal') {
+            closeAllModals();
+          } else if (action === 'confirm-ok') {
+            const fn = pendingConfirmFn;
+            closeAllModals();
+            if (typeof fn === 'function') fn();
+          } else if (action === 'open-add-exercise') {
+            openExerciseModal(btn.dataset.day, null);
+          } else if (action === 'edit-ex') {
+            openExerciseModal(btn.dataset.day, btn.dataset.id);
+          } else if (action === 'delete-ex') {
+            const day = btn.dataset.day, id = btn.dataset.id;
+            openConfirm('🗑️ Delete Exercise', `Remove this exercise from ${DAY_FULL[day]}?`, () => {
+              state.plan[day] = (state.plan[day] || []).filter(ex => ex.id !== id);
+              saveState();
+              renderApp();
+              showToast('🗑️ Exercise deleted');
+            });
+          } else if (action === 'change-week') {
+            const next = Math.max(1, state.weekNumber + Number(btn.dataset.delta));
+            if (next !== state.weekNumber) {
+              state.weekNumber = next;
+              saveState();
+              renderApp();
+              showToast(`🗓️ Week ${state.weekNumber}`);
+            }
+          } else if (action === 'toggle-flareup') {
+            state.flareUpMode = !state.flareUpMode;
+            saveState();
+            renderApp();
+            showToast(state.flareUpMode ? '🔴 Flare-Up Mode ON' : '🟢 Flare-Up Mode OFF');
+          } else if (action === 'reset-plan') {
+            openConfirm('🔁 Reset Default Plan', 'Restore default 7-day workouts? Check-ins & custom meals are kept.', () => {
+              state.plan = createDefaultPlan();
+              saveState();
+              renderApp();
+              showToast('🔁 Default plan restored');
+            });
+          } else if (action === 'water') {
+            const diet = getTodayDiet();
+            diet.water = Math.min(12, Math.max(0, (diet.water || 0) + Number(btn.dataset.delta)));
+            saveState();
+            renderApp();
+          } else if (action === 'save-knee-quick') {
+            saveState();
+            showToast(`✅ Knee saved (${getKneeState().pain}/10)`);
+          } else if (action === 'ws-toggle') {
+            toggleWallSit();
+          } else if (action === 'ws-skip') {
+            advanceWallSitPhase(false);
+          } else if (action === 'ws-reset') {
+            resetWallSit();
+          } else if (action === 'set-diet-type') {
+            state.dietType = btn.dataset.val;
+            saveState();
+            renderApp();
+          } else if (action === 'toggle-meal') {
+            const diet = getTodayDiet();
+            const slot = btn.dataset.slot;
+            const idx = diet.checkedSlots.indexOf(slot);
+            if (idx > -1) diet.checkedSlots.splice(idx, 1);
+            else diet.checkedSlots.push(slot);
+            saveState();
+            renderApp();
+          } else if (action === 'swap-meal') {
+            const slot = btn.dataset.slot;
+            const list = getCompatibleMeals(slot);
+            if (list.length > 1) {
+              const cur = getActiveMealForSlot(slot);
+              const nextMeal = list[(list.findIndex(m => m.id === cur.id) + 1) % list.length];
+              getTodayDiet().slotMealId[slot] = nextMeal.id;
+              saveState();
+              renderApp();
+            }
+          } else if (action === 'open-add-meal') {
+            openMealModal(null);
+          } else if (action === 'edit-meal') {
+            openMealModal(btn.dataset.id);
+          } else if (action === 'delete-meal') {
+            const id = btn.dataset.id;
+            openConfirm('🗑️ Delete Meal', 'Remove this custom meal from library?', () => {
+              state.meals = state.meals.filter(m => m.id !== id);
+              saveState();
+              renderApp();
+              showToast('🗑️ Meal deleted');
+            });
+          } else if (action === 'open-extra-food') {
+            document.getElementById('form-extra-food').reset();
+            document.getElementById('ef-lib-options').classList.add('hidden');
+            openModal('modal-extra-food');
+          } else if (action === 'delete-extra-food') {
+            const diet = getTodayDiet();
+            diet.extraFoods = (diet.extraFoods || []).filter(f => f.id !== btn.dataset.id);
+            saveState();
+            renderApp();
+          } else if (action === 'pick-mood') {
+            state.draftMood = btn.dataset.val;
+            saveState();
+            renderApp();
+          } else if (action === 'copy-summary') {
+            copySummary(btn.dataset.mode);
+          } else if (action === 'delete-checkin') {
+            const date = btn.dataset.date;
+            openConfirm('🗑️ Delete Check-In', `Delete entry for ${date}?`, () => {
+              state.checkIns = state.checkIns.filter(c => c.date !== date);
+              saveState();
+              renderApp();
+              showToast('🗑️ Check-in deleted');
+            });
+          } else if (action === 'export-json') {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `stride-rebuild-backup-${getTodayISO()}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('💾 Backup exported');
+          } else if (action === 'lock-device') {
+            openConfirm('🔒 Lock Device', 'Require password on this device again?', () => lockDevice());
+          }
+        });
+
+        document.addEventListener('input', (e) => {
+          const el = e.target;
+          const action = el.dataset.action;
+          if (action === 'knee-pain-slider') {
+            getKneeState().pain = Number(el.value);
+            saveState();
+            renderApp();
+          } else if (action === 'knee-stiff-slider') {
+            getKneeState().stiffness = Number(el.value);
+            saveState();
+            renderApp();
+          } else if (action === 'week-notes') {
+            state.weekNotes = el.value;
+            saveState();
+          }
+        });
+
+        document.addEventListener('change', (e) => {
+          const el = e.target;
+          const action = el.dataset.action;
+          if (action === 'change-phase') {
+            state.rehabPhase = Number(el.value) || 2;
+            saveState();
+            renderApp();
+          } else if (action === 'update-target') {
+            const field = el.dataset.field;
+            state.targets[field] = Math.max(1, Number(el.value) || state.targets[field]);
+            saveState();
+            renderApp();
+          } else if (action === 'update-goal') {
+            const field = el.dataset.field;
+            let val = Number(el.value);
+            if (field === 'targetLoss') val = Math.min(10, Math.max(5, val || 8));
+            else val = Math.max(30, val || 85);
+            state.goal[field] = val;
+            saveState();
+            renderApp();
+          } else if (el.id === 'ef-save-lib') {
+            document.getElementById('ef-lib-options').classList.toggle('hidden', !el.checked);
+          } else if (el.id === 'import-json-input') {
+            const file = el.files && el.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              try {
+                const parsed = JSON.parse(ev.target.result);
+                if (!parsed || typeof parsed !== 'object' || !parsed.plan) {
+                  showToast('❌ Invalid JSON backup');
+                  return;
+                }
+                state = { ...createDefaultState(), ...parsed };
+                saveState();
+                renderApp();
+                showToast('📂 Backup imported');
+              } catch (err) {
+                showToast('❌ Failed to read JSON');
+              }
+            };
+            reader.readAsText(file);
+            el.value = '';
+          }
+        });
+
+        document.getElementById('form-exercise').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('ex-id').value;
+          const originDay = document.getElementById('ex-origin-day').value;
+          const name = document.getElementById('ex-name').value.trim();
+          const category = document.getElementById('ex-category').value;
+          const equipment = document.getElementById('ex-equipment').value;
+          const sets = document.getElementById('ex-sets').value.trim();
+          const timer = Math.max(0, Number(document.getElementById('ex-timer').value) || 0);
+          const cues = document.getElementById('ex-cues').value.trim();
+          if (!name || !sets) return;
+
+          if (editId) {
+            const list = state.plan[originDay] || [];
+            const idx = list.findIndex(x => x.id === editId);
+            if (idx > -1) list[idx] = { ...list[idx], name, category, equipment, sets, timer, cues };
+            showToast('✅ Exercise updated');
+          } else {
+            const checkedDays = Array.from(document.querySelectorAll('#ex-days-grid input[name="ex-day"]:checked')).map(c => c.value);
+            if (!checkedDays.length) { showToast('❌ Select at least 1 day'); return; }
+            checkedDays.forEach(d => {
+              if (!Array.isArray(state.plan[d])) state.plan[d] = [];
+              state.plan[d].push({ id: uid('ex'), name, category, equipment, sets, timer, cues });
+            });
+            showToast(`✅ Added to ${checkedDays.join(', ')}`);
+          }
+          saveState();
+          closeAllModals();
+          renderApp();
+        });
+
+        document.getElementById('form-meal').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const editId = document.getElementById('meal-id').value;
+          const name = document.getElementById('meal-name').value.trim();
+          const slot = document.getElementById('meal-slot').value;
+          const diet = document.getElementById('meal-diet').value;
+          const kcal = Math.max(0, Number(document.getElementById('meal-kcal').value) || 0);
+          const protein = Math.max(0, Number(document.getElementById('meal-prot').value) || 0);
+          const fiber = Math.max(0, Number(document.getElementById('meal-fiber').value) || 0);
+          const notes = document.getElementById('meal-notes').value.trim();
+          if (!name) return;
+
+          if (editId) {
+            const idx = state.meals.findIndex(m => m.id === editId);
+            if (idx > -1) state.meals[idx] = { ...state.meals[idx], name, slot, diet, kcal, protein, fiber, notes };
+            showToast('✅ Meal updated');
+          } else {
+            const newMeal = { id: uid('meal'), slot, diet, name, kcal, protein, fiber, notes, isCustom: true };
+            state.meals.push(newMeal);
+            getTodayDiet().slotMealId[slot] = newMeal.id;
+            showToast('✅ Meal added');
+          }
+          saveState();
+          closeAllModals();
+          renderApp();
+        });
+
+        document.getElementById('form-extra-food').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('ef-name').value.trim();
+          const kcal = Math.max(0, Number(document.getElementById('ef-kcal').value) || 0);
+          const protein = Math.max(0, Number(document.getElementById('ef-prot').value) || 0);
+          const fiber = Math.max(0, Number(document.getElementById('ef-fiber').value) || 0);
+          const saveLib = document.getElementById('ef-save-lib').checked;
+          if (!name) return;
+
+          getTodayDiet().extraFoods.push({ id: uid('ef'), name, kcal, protein, fiber });
+          if (saveLib) {
+            state.meals.push({
+              id: uid('meal'),
+              slot: document.getElementById('ef-slot').value,
+              diet: document.getElementById('ef-diet').value,
+              name, kcal, protein, fiber,
+              notes: 'Added via Extra Food logger.',
+              isCustom: true
+            });
+          }
+          saveState();
+          closeAllModals();
+          renderApp();
+          showToast(saveLib ? '✅ Logged & saved to library' : '✅ Extra food logged');
+        });
+
+        document.addEventListener('submit', (e) => {
+          if (e.target.id !== 'form-checkin') return;
+          e.preventDefault();
+          const date = document.getElementById('ci-date').value;
+          const weight = Number(document.getElementById('ci-weight').value);
+          const kneePain = Math.min(10, Math.max(0, Number(document.getElementById('ci-knee').value) || 0));
+          const stiffness = Math.min(10, Math.max(0, Number(document.getElementById('ci-stiff').value) || 0));
+          const energy = Number(document.getElementById('ci-energy').value) || 4;
+          const dietAdherence = Math.min(100, Math.max(0, Number(document.getElementById('ci-diet-adh').value) || 0));
+          const workoutDone = document.getElementById('ci-workout-done').checked;
+          const runKm = Math.max(0, Number(document.getElementById('ci-run-km').value) || 0);
+          const notes = document.getElementById('ci-notes').value.trim();
+
+          const entry = { date, weight, kneePain, stiffness, energy, mood: state.draftMood || '🙂', workoutDone, runKm, dietAdherence, notes };
+          const idx = state.checkIns.findIndex(c => c.date === date);
+          if (idx > -1) state.checkIns[idx] = entry;
+          else state.checkIns.push(entry);
+          state.checkIns.sort((a, b) => a.date.localeCompare(b.date));
+
+          if (date === getTodayISO()) {
+            state.kneeToday = { date, pain: kneePain, stiffness };
+          }
+          saveState();
+          renderApp();
+          showToast('✅ Check-in saved!');
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeAllModals();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        initEvents();
+        initAuthGate();
+      });
+    })();
+  </script>
+</body>
+</html>
