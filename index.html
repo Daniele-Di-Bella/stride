@@ -1453,6 +1453,26 @@
         return state.completedByWeekDay[k];
       }
 
+      function swapWorkoutDays(dayA, dayB) {
+        if (!dayA || !dayB || dayA === dayB) return;
+
+        // 1. Swap the exercise arrays between dayA and dayB
+        const tempPlan = state.plan[dayA] || [];
+        state.plan[dayA] = state.plan[dayB] || [];
+        state.plan[dayB] = tempPlan;
+
+        // 2. Also swap their completion checkmarks for the current week
+        const keyA = `w${state.weekNumber}_${dayA}`;
+        const keyB = `w${state.weekNumber}_${dayB}`;
+        const tempDone = state.completedByWeekDay[keyA] || [];
+        state.completedByWeekDay[keyA] = state.completedByWeekDay[keyB] || [];
+        state.completedByWeekDay[keyB] = tempDone;
+
+        saveState();
+        renderApp();
+        showToast(`🔄 Swapped ${DAY_FULL[dayA]} & ${DAY_FULL[dayB]}`);
+      }
+
       function getKneeState() {
         const today = getTodayISO();
         if (state.kneeToday.date !== today) {
@@ -1821,7 +1841,13 @@
                   <h3 class="card-title"><span class="em">💪</span> Workout Queue</h3>
                   <p class="muted mono" style="margin:2px 0 0">${doneCount}/${exercises.length} tasks (${pct}%)</p>
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" data-action="open-add-exercise" data-day="${day}"><span class="em">➕</span> Add</button>
+                <div class="row">
+                  <select class="select" style="min-height:36px;padding:4px 8px;font-size:12px;width:auto" data-action="swap-day-with" data-day="${day}" aria-label="Swap workout with another day">
+                    <option value="">🔄 Swap with...</option>
+                    ${DAYS.filter(d => d !== day).map(d => `<option value="${d}">${d}</option>`).join('')}
+                  </select>
+                  <button type="button" class="btn btn-primary btn-sm" data-action="open-add-exercise" data-day="${day}"><span class="em">➕</span> Add</button>
+                </div>
               </div>
               <div class="progress-track"><div class="progress-fill green" style="width:${pct}%"></div></div>
               <div class="stack-sm" style="margin-top:4px">
@@ -2685,6 +2711,10 @@
           } else if (action === 'week-notes') {
             state.weekNotes = el.value;
             saveState();
+          } else if (action === 'swap-day-with') {
+            const fromDay = el.dataset.day;
+            const toDay = el.value;
+            if (toDay) swapWorkoutDays(fromDay, toDay);
           }
         });
 
